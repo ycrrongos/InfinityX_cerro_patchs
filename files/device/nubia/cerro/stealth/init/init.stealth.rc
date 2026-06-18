@@ -1,0 +1,11 @@
+# Stealth: apply default hide_applist once after boot (see apply_stealth_defaults.sh).
+
+service apply_stealth_defaults /vendor/bin/apply_stealth_defaults
+    class late_start
+    user root
+    group root system
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1 && property:persist.sys.infinity.stealth_mode=1
+    start apply_stealth_defaults

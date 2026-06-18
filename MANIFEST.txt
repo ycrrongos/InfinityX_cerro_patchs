@@ -1,0 +1,198 @@
+# rong InfinityX cerro 改动备份
+# 生成时间: 2026-06-18T13:34:26+08:00
+# 源码根: /home/rong/InfinityX_cerro_src
+
+## bionic
+patch: patches/bionic.patch
+M  libc/bionic/custom_rom_hide.cpp
+UU libc/bionic/system_property_api.cpp
+M  libc/system_properties/include/system_properties/system_properties.h
+M  libc/system_properties/system_properties.cpp
+
+## build/soong
+patch: patches/build__soong.patch
+UU scripts/gen_build_prop.py
+
+SKIP large/untracked apk: device/nubia/cerro/prebuilts/agc/AGC8.7.250.apk
+## device/nubia/cerro
+patch: patches/device__nubia__cerro.patch
+M  Android.bp
+M  BoardConfig.mk
+M  device.mk
+M  lineage_cerro.mk
+M  vendor.prop
+?? configs/alpha-thermal-engine
+?? configs/powerhint-daily.xml
+?? configs/thermal-engine-daily.conf
+?? etc/lineage_hide_exempt_defaults.txt
+?? etc/sysconfig/preinstalled-packages-com.agc.gcam87.xml
+?? init/init.alpha-power.rc
+?? prebuilts/agc/AGC8.7.250.apk
+?? stealth/README_CN.md
+?? stealth/bin/apply_stealth_defaults.sh
+?? stealth/etc/stealth_hide_packages.txt
+?? stealth/init/init.stealth.rc
+?? stealth/overlays/Settings/AndroidManifest.xml
+?? stealth/overlays/Settings/res/values/infinity_config.xml
+?? stealth/overlays/Settings/res/xml/spoofing.xml
+?? stealth/sepolicy/private/file.te
+?? stealth/sepolicy/private/file_contexts
+?? stealth/sepolicy/private/lineage_platform_framework.te
+?? stealth/sepolicy/private/lineage_privapp_pkg.te
+?? stealth/sepolicy/private/lineage_visibility_access.te
+?? stealth/sepolicy/private/system_server.te
+?? stealth/sepolicy/private/untrusted_app.te
+?? stealth/sepolicy/vendor/file_contexts
+?? stealth/stealth.mk
+?? stealth/stealth_config.mk
+?? stealth/stubs/org.lineageos.android.xml
+?? stealth/toggle_stealth.sh
+
+## device/nubia/sm8650-common
+patch: patches/device__nubia__sm8650-common.patch
+M  common.mk
+D  parts/Android.bp
+D  parts/AndroidManifest.xml
+D  parts/proguard.flags
+D  parts/res/drawable/ic_fan.xml
+D  parts/res/drawable/ic_nubia.xml
+D  parts/res/drawable/ic_triggers.xml
+D  parts/res/values/strings.xml
+D  parts/res/xml/fan_preferences.xml
+D  parts/res/xml/nubia_preferences.xml
+D  parts/res/xml/trigger_preferences.xml
+D  parts/src/org/lineageos/settings/BootReceiver.kt
+D  parts/src/org/lineageos/settings/TileActivity.kt
+D  parts/src/org/lineageos/settings/fan/FanActivity.kt
+D  parts/src/org/lineageos/settings/fan/FanController.kt
+D  parts/src/org/lineageos/settings/fan/FanFragment.kt
+D  parts/src/org/lineageos/settings/fan/FanTileService.kt
+D  parts/src/org/lineageos/settings/nubia/NubiaActivity.kt
+D  parts/src/org/lineageos/settings/nubia/NubiaFragment.kt
+D  parts/src/org/lineageos/settings/trigger/TriggerActivity.kt
+D  parts/src/org/lineageos/settings/trigger/TriggerController.kt
+D  parts/src/org/lineageos/settings/trigger/TriggerFragment.kt
+D  parts/src/org/lineageos/settings/trigger/TriggerTileService.kt
+D  parts/src/org/lineageos/settings/utils/FileUtils.kt
+D  parts/src/org/lineageos/settings/utils/SettingsUtils.kt
+M  rro_overlays/SystemUIResCommon_Sys/res/values/config.xml
+M  rro_overlays/SystemUIResCommon_Sys/res/values/dimens.xml
+M  sepolicy/private/file.te
+M  sepolicy/vendor/file_contexts
+M  sepolicy/vendor/property.te
+M  sepolicy/vendor/property_contexts
+M  sepolicy/vendor/thermal-engine.te
+M  vendor.prop
+?? sepolicy/vendor/system_app.te
+
+## frameworks/base
+patch: patches/frameworks__base.patch
+ M core/java/android/provider/Settings.java
+ M packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
+?? core/java/com/android/internal/util/infinity/AppCompatUtils.java
+?? core/java/com/android/internal/util/infinity/HideAppListUtils.java
+?? core/java/com/android/internal/util/infinity/LineageHideExemptUtils.java
+?? core/java/com/android/internal/util/infinity/RiskAppHideUtils.java
+?? core/java/com/android/internal/util/infinity/StealthPropUtils.java
+?? packages/SystemUI/src/com/android/systemui/doze/DozeAodScreenOffTimeout.java
+
+## packages/apps/GameSpace
+patch: patches/packages__apps__GameSpace.patch
+UU app/src/main/java/io/chaldeaprjkt/gamespace/data/AppSettings.kt
+UU app/src/main/java/io/chaldeaprjkt/gamespace/data/GameSession.kt
+UU app/src/main/java/io/chaldeaprjkt/gamespace/data/SessionState.kt
+UU app/src/main/java/io/chaldeaprjkt/gamespace/data/SystemSettings.kt
+M  app/src/main/java/io/chaldeaprjkt/gamespace/gamebar/SessionService.kt
+M  app/src/main/java/io/chaldeaprjkt/gamespace/settings/SettingsFragment.kt
+UU app/src/main/res/values-zh-rCN/strings.xml
+M  app/src/main/res/values/strings.xml
+M  app/src/main/res/xml/root_preferences.xml
+?? app/src/main/java/io/chaldeaprjkt/gamespace/data/SessionHardwareFreq.kt
+?? app/src/main/java/io/chaldeaprjkt/gamespace/utils/AlphaPowerProfile.kt
+
+## packages/apps/NubiaParts
+patch: patches/packages__apps__NubiaParts.patch
+M  sepolicy/vendor/genfs_contexts
+M  src/org/lineageos/device/NubiaParts/gameswitch/AndroidManifest.xml
+M  src/org/lineageos/device/NubiaParts/gameswitch/BootCompletedReceiver.java
+M  src/org/lineageos/device/NubiaParts/gameswitch/Constants.java
+M  src/org/lineageos/device/NubiaParts/gameswitch/KeyHandler.java
+M  src/org/lineageos/device/NubiaParts/gameswitch/privapp_whitelist_gameswitch.xml
+M  src/org/lineageos/device/NubiaParts/gameswitch/res/values/strings.xml
+M  src/org/lineageos/device/NubiaParts/gameswitch/res/xml/prefs.xml
+?? src/org/lineageos/device/NubiaParts/gameswitch/AccessibilityAutoEnable.java
+?? src/org/lineageos/device/NubiaParts/gameswitch/GameSwitchAccessibilityService.java
+?? src/org/lineageos/device/NubiaParts/gameswitch/res/xml/accessibility_service_config.xml
+
+## packages/apps/InfinitySuite
+patch: patches/packages__apps__InfinitySuite.patch
+ M res/values-zh-rCN/infinity_strings.xml
+ M res/values/infinity_arrays.xml
+ M res/values/infinity_strings.xml
+ M res/xml/infinity_suite_misc.xml
+?? res/menu/hide_applist_menu.xml
+?? res/values/infinity_integers.xml
+?? src/com/infinity/suite/fragments/LineageHideExemptSettings.kt
+
+## packages/apps/Settings
+patch: patches/packages__apps__Settings.patch
+M  res/values-zh-rCN/infinity_strings.xml
+M  res/values/infinity_strings.xml
+M  res/xml/configure_notification_settings.xml
+M  res/xml/display_settings.xml
+M  src/com/android/settings/core/gateway/SettingsGateway.java
+?? res/xml/qs_panel_appearance_settings.xml
+?? src/com/android/settings/notification/QsPanelAppearanceFragment.java
+
+## packages/apps/Launcher3
+patch: patches/packages__apps__Launcher3.patch
+M  quickstep/src/com/android/launcher3/statehandlers/DepthController.java
+M  quickstep/src/com/android/quickstep/util/BaseDepthController.java
+M  res/values-zh-rCN/infinity_strings.xml
+M  res/values/infinity_strings.xml
+M  res/xml/launcher_app_drawer_preferences.xml
+M  res/xml/launcher_home_screen_preferences.xml
+UU res/xml/launcher_misc_preferences.xml
+M  res/xml/launcher_recents_preferences.xml
+M  src/com/android/launcher3/LauncherPrefs.kt
+M  src/com/android/launcher3/settings/SettingsAppDrawer.java
+M  src/com/android/launcher3/settings/SettingsHomescreen.java
+M  src/com/android/launcher3/settings/SettingsMisc.java
+M  src/com/android/launcher3/settings/SettingsRecents.java
+
+## packages/apps/LineageParts
+patch: patches/packages__apps__LineageParts.patch
+M  AndroidManifest.xml
+M  src/org/lineageos/lineageparts/widget/PackageListAdapter.java
+
+## system/security
+patch: patches/system__security.patch
+M  keystore2/Android.bp
+M  keystore2/src/service.rs
+
+## lineage-sdk
+patch: patches/lineage-sdk.patch
+M  packages/LineageSettingsProvider/res/values/defaults.xml
+?? sdk/src/java/lineageos/providers/LineageSettings.java.orig
+
+## packages/modules/adb
+patch: patches/packages__modules__adb.patch
+M  root/adb_root.rc
+
+## device/lineage/sepolicy
+patch: patches/device__lineage__sepolicy.patch
+?? common/private/appdomain.te.orig
+?? common/private/init.te
+?? common/private/property.te.orig
+?? common/private/property_contexts.orig
+?? common/private/shell.te
+
+## vendor/infinity
+patch: patches/vendor__infinity.patch
+M  build/envsetup.sh
+M  build/soong/generator/variables.go
+M  config/common.mk
+M  config/version.mk
+?? config/BoardConfigSoongBootstrap.mk
+
+## 根目录 AGC8.7.250.apk（233MB，未复制进 files/，请自行保留）

@@ -1,0 +1,68 @@
+diff --git a/res/values-zh-rCN/infinity_strings.xml b/res/values-zh-rCN/infinity_strings.xml
+index 0c7871e..621a6af 100644
+--- a/res/values-zh-rCN/infinity_strings.xml
++++ b/res/values-zh-rCN/infinity_strings.xml
+@@ -177,6 +177,10 @@
+     <string name="no_storage_restrict_summary">移除通过存储访问框架选择文件夹时的限制。某些情况下可能很方便，但可能导致隐私泄露。</string>
+     <string name="hide_developer_status_title">隐藏开发者状态</string>
+     <string name="hide_developer_status_summary">对应用隐藏开发者状态</string>
++    <string name="lineage_hide_exempt_title">Lineage 隐藏排除列表</string>
++    <string name="lineage_hide_exempt_summary">勾选的第三方应用仍可检测 org.lineageos / Infinity 相关包与特性（供玩机工具、模块管理器使用）</string>
++    <string name="menu_show_overlay">显示覆盖</string>
++    <string name="menu_hide_overlay">隐藏覆盖</string>
+     <string name="search">搜索</string>
+     <string name="search_apps">搜索应用</string>
+     <string name="qs_dual_tone_title">原生快速设置面板颜色</string>
+diff --git a/res/values/infinity_arrays.xml b/res/values/infinity_arrays.xml
+index eac889e..51bad38 100644
+--- a/res/values/infinity_arrays.xml
++++ b/res/values/infinity_arrays.xml
+@@ -8,6 +8,13 @@
+         <item>com.android.systemui</item>
+         <item>com.android.shell</item>
+     </string-array>
++
++    <string-array name="lineage_hide_exempt_hidden_apps" translatable="false">
++        <item>android</item>
++        <item>com.android.settings</item>
++        <item>com.android.systemui</item>
++        <item>com.android.shell</item>
++    </string-array>
+     <!-- QS Header clock styles  -->
+     <string-array name="qs_header_clock_style_entries">
+         <item>@string/default_value</item>
+diff --git a/res/values/infinity_strings.xml b/res/values/infinity_strings.xml
+index 85e9858..323c1a4 100644
+--- a/res/values/infinity_strings.xml
++++ b/res/values/infinity_strings.xml
+@@ -167,6 +167,10 @@
+     <!-- Hide developer status -->
+     <string name="hide_developer_status_title">Hide developer status</string>
+     <string name="hide_developer_status_summary">Hide developer status from apps</string>
++    <string name="lineage_hide_exempt_title">Lineage hide exempt list</string>
++    <string name="lineage_hide_exempt_summary">Selected apps can still detect Lineage / Infinity packages (for root tools and module managers)</string>
++    <string name="menu_show_overlay">Show overlay</string>
++    <string name="menu_hide_overlay">Hide overlay</string>
+     <string name="search">Search</string>
+     <string name="search_apps">Search apps</string>
+ 
+diff --git a/res/xml/infinity_suite_misc.xml b/res/xml/infinity_suite_misc.xml
+index ad8be88..ddcd376 100644
+--- a/res/xml/infinity_suite_misc.xml
++++ b/res/xml/infinity_suite_misc.xml
+@@ -55,7 +55,14 @@
+              android:title="@string/hide_developer_status_title"
+              android:summary="@string/hide_developer_status_summary"
+              android:fragment="com.infinity.suite.fragments.HideDeveloperStatusSettings"
+-             settings:controller="com.infinity.suite.fragments.HideDeveloperStatusPreferenceController" /> 
++             settings:controller="com.infinity.suite.fragments.HideDeveloperStatusPreferenceController" />
++
++        <Preference
++            android:key="lineage_hide_exempt_setting"
++            android:title="@string/lineage_hide_exempt_title"
++            android:summary="@string/lineage_hide_exempt_summary"
++            android:fragment="com.infinity.suite.fragments.LineageHideExemptSettings" />
++
+     <!-- Sensor block per package -->
+     <Preference
+         android:key="sensor_block_settings"

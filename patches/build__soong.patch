@@ -1,0 +1,27 @@
+diff --cc scripts/gen_build_prop.py
+index 69698bf,5ff7bdd..0000000
+--- a/scripts/gen_build_prop.py
++++ b/scripts/gen_build_prop.py
+@@@ -126,8 -126,13 +126,16 @@@ def parse_args()
+    if config["BuildNumber"].startswith("eng."):
+      config["BuildNumber"] = config["DateUtc"]
+  
+ -  config["PihooksGmsFp"] = ""
+ -  config["PihooksGmsModel"] = ""
+ -  config["PihooksBuildFp"] = ""
+ -  config["PihooksBuildModel"] = ""
+ -
+    override_config(config)
+  
+++  # GMS PI spoof defaults (vendor/extras/pif/pif.json); override via PRODUCT_BUILD_PROP_OVERRIDES.
+++  config.setdefault(
+++      'PihooksGmsFp',
+++      'google/komodo_beta/komodo:CANARY/ZP11.260417.009/15372612:user/release-keys')
+++  config.setdefault('PihooksGmsModel', 'Pixel 9 Pro XL')
+++  config.setdefault('PihooksBuildFp', config.get('BuildFingerprint', ''))
+++  config.setdefault('PihooksBuildModel', config.get('ProductModel', ''))
+++
+    append_additional_system_props(args)
+    append_additional_vendor_props(args)
+    append_additional_product_props(args)
+* Unmerged path scripts/gen_build_prop.py

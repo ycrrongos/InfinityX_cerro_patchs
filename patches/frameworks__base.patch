@@ -1,0 +1,79 @@
+diff --git a/core/java/android/provider/Settings.java b/core/java/android/provider/Settings.java
+index 27861c9b9..39de26e01 100644
+--- a/core/java/android/provider/Settings.java
++++ b/core/java/android/provider/Settings.java
+@@ -11665,6 +11665,16 @@ public final class Settings {
+         public static final String DOZE_ALWAYS_ON_WALLPAPER_ENABLED =
+                 "doze_always_on_wallpaper_enabled";
+ 
++        /**
++         * Seconds after entering always-on display before the panel turns off to reduce burn-in.
++         * {@code 0} disables this timeout.
++         *
++         * @hide
++         */
++        @Readable
++        public static final String DOZE_ALWAYS_ON_SCREEN_OFF_TIMEOUT =
++                "doze_always_on_screen_off_timeout";
++
+         /**
+          * Whether the device should pulse on pick up gesture.
+          * @hide
+@@ -14405,6 +14415,18 @@ public final class Settings {
+          */
+         public static final String ENABLE_LOCKSCREEN_QUICK_SETTINGS = "enable_lockscreen_quick_settings";
+ 
++        /**
++         * Quick Settings / shade panel scrim opacity scale, 0–100 (100 = default opacity).
++         * @hide
++         */
++        public static final String QS_PANEL_SCRIM_ALPHA = "qs_panel_scrim_alpha";
++
++        /**
++         * Quick Settings panel blur intensity, 0–100 (100 = full blur radius).
++         * @hide
++         */
++        public static final String QS_PANEL_BLUR_INTENSITY = "qs_panel_blur_intensity";
++
+         /**
+          * Pulse lockscreen music visualizer
+          * @hide
+@@ -14584,6 +14606,21 @@ public final class Settings {
+         @Readable
+         public static final String HIDE_DEVELOPER_STATUS = "hide_developer_status";
+ 
++        /**
++         * Comma-separated package names hidden from selected apps via hide-applist UI.
++         * @hide
++         */
++        @Readable
++        public static final String HIDE_APPLIST = "hide_applist";
++
++        /**
++         * Apps exempt from Lineage / Infinity package &amp; feature hiding.
++         * Comma-separated package names.
++         * @hide
++         */
++        @Readable
++        public static final String LINEAGE_HIDE_EXEMPT_APPLIST = "lineage_hide_exempt_applist";
++
+         /**
+          * Translucent notifications
+          * @hide
+diff --git a/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java b/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
+index 6a770d5a5..159aaea3f 100644
+--- a/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
++++ b/packages/SettingsProvider/src/android/provider/settings/validators/SecureSettingsValidators.java
+@@ -521,6 +521,12 @@ public class SecureSettingsValidators {
+         VALIDATORS.put(Secure.NETWORK_TRAFFIC_AUTOHIDE, BOOLEAN_VALIDATOR);
+         VALIDATORS.put(Secure.NETWORK_TRAFFIC_UNITS, new InclusiveIntegerRangeValidator(0, 4));
+         VALIDATORS.put(Secure.HIDE_DEVELOPER_STATUS, ANY_STRING_VALIDATOR);
++        VALIDATORS.put(Secure.HIDE_APPLIST, ANY_STRING_VALIDATOR);
++        VALIDATORS.put(Secure.LINEAGE_HIDE_EXEMPT_APPLIST, ANY_STRING_VALIDATOR);
++        VALIDATORS.put(Secure.QS_PANEL_SCRIM_ALPHA, PERCENTAGE_INTEGER_VALIDATOR);
++        VALIDATORS.put(Secure.QS_PANEL_BLUR_INTENSITY, PERCENTAGE_INTEGER_VALIDATOR);
++        VALIDATORS.put(Secure.DOZE_ALWAYS_ON_SCREEN_OFF_TIMEOUT,
++                new InclusiveIntegerRangeValidator(0, 3600));
+         VALIDATORS.put(Secure.IDENTITY_CHECK_PROMO_CARD_SHOWN,
+                 new InclusiveIntegerRangeValidator(0, 1));
+         VALIDATORS.put(Secure.IDENTITY_CHECK_NOTIFICATION_VIEW_DETAILS_CLICKED,

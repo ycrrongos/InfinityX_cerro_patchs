@@ -1,0 +1,250 @@
+diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
+index 73e3adb..06ae0b7 100644
+--- a/sepolicy/vendor/genfs_contexts
++++ b/sepolicy/vendor/genfs_contexts
+@@ -10,4 +10,5 @@ genfscon sysfs /devices/platform/soc/9c0000.qcom,qupv3_i2c_geni_se/9a0000.i2c/i2
+ genfscon sysfs /devices/platform/soc/9c0000.qcom,qupv3_i2c_geni_se/9a0000.i2c/i2c-4/4-0013/leds/sar0/sensy_config       u:object_r:sysfs_gamekey:s0
+ genfscon sysfs /devices/platform/soc/9c0000.qcom,qupv3_i2c_geni_se/99c000.i2c/i2c-2/2-0012/leds/sar1/sensy_config       u:object_r:sysfs_gamekey:s0
+ genfscon sysfs /devices/platform/soc/soc:nubia_game_sw/state  u:object_r:sysfs_gamekey:s0
++genfscon sysfs /devices/platform/soc/nubia_game_sw/state  u:object_r:sysfs_gamekey:s0
+ genfscon sysfs /class/leds/sar u:object_r:sysfs_gamekey:s0
+diff --git a/src/org/lineageos/device/NubiaParts/gameswitch/AndroidManifest.xml b/src/org/lineageos/device/NubiaParts/gameswitch/AndroidManifest.xml
+index 042cfe5..ea84999 100644
+--- a/src/org/lineageos/device/NubiaParts/gameswitch/AndroidManifest.xml
++++ b/src/org/lineageos/device/NubiaParts/gameswitch/AndroidManifest.xml
+@@ -44,6 +44,19 @@
+             android:exported="true">
+         </service>
+ 
++        <service
++            android:name=".GameSwitchAccessibilityService"
++            android:exported="false"
++            android:label="@string/app_name"
++            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
++            <intent-filter>
++                <action android:name="android.accessibilityservice.AccessibilityService" />
++            </intent-filter>
++            <meta-data
++                android:name="android.accessibilityservice"
++                android:resource="@xml/accessibility_service_config" />
++        </service>
++
+         <receiver android:name=".BootCompletedReceiver"
+             android:enabled="true"
+             android:exported="true">
+diff --git a/src/org/lineageos/device/NubiaParts/gameswitch/BootCompletedReceiver.java b/src/org/lineageos/device/NubiaParts/gameswitch/BootCompletedReceiver.java
+index 1267f75..b623820 100644
+--- a/src/org/lineageos/device/NubiaParts/gameswitch/BootCompletedReceiver.java
++++ b/src/org/lineageos/device/NubiaParts/gameswitch/BootCompletedReceiver.java
+@@ -11,7 +11,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
+     private boolean userWantsServiceEnabled(Context context) {
+         SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(
+                 Constants.PREF_KEY, Context.MODE_PRIVATE);
+-        return prefs.getBoolean(Constants.SLIDER_ENABLE_KEY, false);
++        return prefs.getBoolean(Constants.SLIDER_ENABLE_KEY, true);
+     }
+ 
+     @Override
+diff --git a/src/org/lineageos/device/NubiaParts/gameswitch/Constants.java b/src/org/lineageos/device/NubiaParts/gameswitch/Constants.java
+index 834f1a1..3d02e81 100644
+--- a/src/org/lineageos/device/NubiaParts/gameswitch/Constants.java
++++ b/src/org/lineageos/device/NubiaParts/gameswitch/Constants.java
+@@ -31,5 +31,9 @@ public class Constants {
+ 
+         public static final String KEY_MONITOR_RELOAD = "key_monitor_reload";
+ 
++        /** Physical switch via gpio-keys when sysfs is unavailable (see GameSwitchAccessibilityService). */
++        public static final String KEY_MONITOR_TRIGGER =
++                "org.lineageos.device.NubiaParts.gameswitch.KEY_MONITOR_TRIGGER";
++
+     }
+ }
+diff --git a/src/org/lineageos/device/NubiaParts/gameswitch/KeyHandler.java b/src/org/lineageos/device/NubiaParts/gameswitch/KeyHandler.java
+index 5829ec8..d7c7529 100644
+--- a/src/org/lineageos/device/NubiaParts/gameswitch/KeyHandler.java
++++ b/src/org/lineageos/device/NubiaParts/gameswitch/KeyHandler.java
+@@ -24,11 +24,12 @@ import org.lineageos.device.NubiaParts.gameswitch.actions.*;
+ import org.lineageos.device.NubiaParts.gameswitch.R;
+ 
+ import java.io.BufferedReader;
++import java.io.File;
+ import java.io.FileReader;
+ import java.io.IOException;
+ 
+ public class KeyHandler extends Service {
+-    
++
+     private static FlashlightAction mFlashlightAction;
+     private static OrientationLockAction mOrientationLockAction;
+     private static RingerAction mRingerAction;
+@@ -57,8 +58,12 @@ public class KeyHandler extends Service {
+ 
+     private static final String TAG = KeyHandler.class.getSimpleName();
+ 
+-    public KeyHandler() {
++    private static final String[] SYSFS_FALLBACKS = {
++            "/sys/devices/platform/soc/nubia_game_sw/state",
++            "/sys/devices/platform/soc/soc:nubia_game_sw/state",
++    };
+ 
++    public KeyHandler() {
+     }
+ 
+     @Override
+@@ -84,13 +89,48 @@ public class KeyHandler extends Service {
+         mPrefs = getApplicationContext().getSharedPreferences(
+                 Constants.PREF_KEY, Context.MODE_PRIVATE);
+ 
+-        SYSFS_PATH = getApplicationContext().getResources().getString(R.string.switch_sysfs_path);
++        SYSFS_PATH = resolveSysfsPath();
+ 
+         mainHandler = new Handler(Looper.getMainLooper());
+ 
++        AccessibilityAutoEnable.setEnabled(this, true);
++
+         init();
+     }
+ 
++    /**
++     * Prefer a sysfs path that exists and returns a numeric line; else keep primary for logs.
++     */
++    private String resolveSysfsPath() {
++        String primary = getApplicationContext().getResources().getString(R.string.switch_sysfs_path);
++        String[] candidates = new String[SYSFS_FALLBACKS.length + 1];
++        candidates[0] = primary;
++        System.arraycopy(SYSFS_FALLBACKS, 0, candidates, 1, SYSFS_FALLBACKS.length);
++        for (String path : candidates) {
++            if (tryReadSliderSysfs(path)) {
++                Log.i(TAG, "Slider sysfs: " + path);
++                return path;
++            }
++        }
++        Log.w(TAG, "No readable game switch sysfs; use accessibility key path if enabled.");
++        return primary;
++    }
++
++    private static boolean tryReadSliderSysfs(String path) {
++        File f = new File(path);
++        if (!f.exists() || !f.canRead()) {
++            return false;
++        }
++        try (BufferedReader reader = new BufferedReader(new FileReader(path))) {
++            String line = reader.readLine();
++            if (line == null) return false;
++            Integer.parseInt(line.trim());
++            return true;
++        } catch (IOException | NumberFormatException ignored) {
++            return false;
++        }
++    }
++
+     private static int readState() {
+         try (BufferedReader reader = new BufferedReader(new FileReader(SYSFS_PATH))) {
+             String line = reader.readLine();
+@@ -141,7 +181,7 @@ public class KeyHandler extends Service {
+     }
+ 
+     private void processAction(int state) {
+-        if (usage != 0) {
++        if (usage != 0 && mSwitchController != null) {
+             if (shouldWake) wakeScreen();
+             mSwitchController.processAction();
+             if (vibrationEnabled) doHapticFeedback();
+@@ -156,7 +196,16 @@ public class KeyHandler extends Service {
+ 
+         screenOffEnabled = mPrefs.getBoolean(Constants.HANDLE_SCREEN_OFF_KEY, true);
+ 
+-        usage = Integer.parseInt(mPrefs.getString(Constants.SLIDER_USAGE_KEY, "0"));
++        try {
++            usage = Integer.parseInt(mPrefs.getString(
++                    Constants.SLIDER_USAGE_KEY, String.valueOf(FlashlightAction.ID)));
++        } catch (NumberFormatException e) {
++            usage = FlashlightAction.ID;
++        }
++        if (usage == 0) {
++            usage = FlashlightAction.ID;
++            mPrefs.edit().putString(Constants.SLIDER_USAGE_KEY, String.valueOf(usage)).apply();
++        }
+ 
+         switch (usage) {
+             case FlashlightAction.ID:
+@@ -179,6 +228,12 @@ public class KeyHandler extends Service {
+             case DNDModesAction.ID:
+                 mSwitchController = mDNDModesAction;
+                 break;
++            default:
++                usage = FlashlightAction.ID;
++                mPrefs.edit().putString(Constants.SLIDER_USAGE_KEY, String.valueOf(usage)).apply();
++                mSwitchController = mFlashlightAction;
++                mSwitchController.setup();
++                break;
+         }
+ 
+         if (mSwitchController != mAppLauncher) {
+@@ -247,6 +302,16 @@ public class KeyHandler extends Service {
+ 
+         if (intent != null && intent.getAction() != null) {
+             String action = intent.getAction();
++
++            if (Constants.Intent.KEY_MONITOR_TRIGGER.equals(action)) {
++                Log.d(TAG, "Slider trigger via gpio-keys / accessibility");
++                if (mSwitchController == null) {
++                    init();
++                }
++                processAction(1);
++                return START_STICKY;
++            }
++
+             if (Constants.Intent.KEY_MONITOR_RELOAD.equals(action)) {
+                 Log.d(TAG, "Starting key monitor");
+                 init();
+@@ -280,4 +345,3 @@ public class KeyHandler extends Service {
+         super.onDestroy();
+     }
+ }
+-
+diff --git a/src/org/lineageos/device/NubiaParts/gameswitch/privapp_whitelist_gameswitch.xml b/src/org/lineageos/device/NubiaParts/gameswitch/privapp_whitelist_gameswitch.xml
+index 4bc09fa..964791f 100644
+--- a/src/org/lineageos/device/NubiaParts/gameswitch/privapp_whitelist_gameswitch.xml
++++ b/src/org/lineageos/device/NubiaParts/gameswitch/privapp_whitelist_gameswitch.xml
+@@ -4,5 +4,6 @@
+         <permission name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+         <permission name="android.permission.INTERACT_ACROSS_USERS_FULL" />
+         <permission name="android.permission.SET_ORIENTATION" />
++        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+     </privapp-permissions>
+ </permissions>
+\ No newline at end of file
+diff --git a/src/org/lineageos/device/NubiaParts/gameswitch/res/values/strings.xml b/src/org/lineageos/device/NubiaParts/gameswitch/res/values/strings.xml
+index 4ca0729..5868d0c 100644
+--- a/src/org/lineageos/device/NubiaParts/gameswitch/res/values/strings.xml
++++ b/src/org/lineageos/device/NubiaParts/gameswitch/res/values/strings.xml
+@@ -52,6 +52,6 @@
+     <string name="accessibility_service_dialog_title">Accessibility Service Required</string>
+     <string name="accessibility_service_dialog_summary">To handle the switch, you must enable the accessibility service.</string>
+ 
+-    <string name="switch_sysfs_path">/sys/devices/platform/soc/soc:nubia_game_sw/state</string>
++    <string name="switch_sysfs_path">/sys/devices/platform/soc/nubia_game_sw/state</string>
+ 
+ </resources>
+diff --git a/src/org/lineageos/device/NubiaParts/gameswitch/res/xml/prefs.xml b/src/org/lineageos/device/NubiaParts/gameswitch/res/xml/prefs.xml
+index 8cedba2..ac3ed43 100644
+--- a/src/org/lineageos/device/NubiaParts/gameswitch/res/xml/prefs.xml
++++ b/src/org/lineageos/device/NubiaParts/gameswitch/res/xml/prefs.xml
+@@ -6,7 +6,7 @@
+     <com.android.settingslib.widget.MainSwitchPreference
+         android:key="slider_enable"
+         android:title="@string/main_toggle_title"
+-        android:defaultValue="false" />
++        android:defaultValue="true" />
+ 
+     <ListPreference
+         android:key="slider_usage"
+@@ -14,6 +14,7 @@
+         android:title="@string/slider_usage_title"
+         android:entries="@array/slider_usage_entries"
+         android:entryValues="@array/slider_usage_entry_values"
++        android:defaultValue="2"
+         android:summary="%s" />
+ 
+     <ListPreference

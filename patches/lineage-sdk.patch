@@ -1,0 +1,13 @@
+diff --git a/packages/LineageSettingsProvider/res/values/defaults.xml b/packages/LineageSettingsProvider/res/values/defaults.xml
+index 71e0b33..be9df2e 100644
+--- a/packages/LineageSettingsProvider/res/values/defaults.xml
++++ b/packages/LineageSettingsProvider/res/values/defaults.xml
+@@ -74,6 +74,7 @@
+     <!-- Defaults for AOSP Global -->
+ 
+     <!-- Default for Settings.Global.DISABLE_WINDOW_BLURS -->
+-    <integer name="def_disable_window_blurs">1</integer>
++    <!-- 0 = allow window-level blur (matches AOSP Settings.Global.DISABLE_WINDOW_BLURS semantics). -->
++    <integer name="def_disable_window_blurs">0</integer>
+ 
+ </resources>

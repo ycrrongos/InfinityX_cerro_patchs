@@ -1,0 +1,522 @@
+diff --cc app/src/main/java/io/chaldeaprjkt/gamespace/data/AppSettings.kt
+index 9b832d9,e7ca1b3..0000000
+--- a/app/src/main/java/io/chaldeaprjkt/gamespace/data/AppSettings.kt
++++ b/app/src/main/java/io/chaldeaprjkt/gamespace/data/AppSettings.kt
+@@@ -123,6 -131,8 +135,9 @@@ class AppSettings @Inject constructor(p
+          const val KEY_CALL_OVERLAY_ENABLED = "call_overlay_enabled"
+          const val KEY_ICON_IDLE_ALPHA = "gamespace_icon_idle_alpha"
+          const val KEY_AUTO_DND = "gamespace_auto_dnd"
+ +        const val KEY_PULSE_BASS_DISABLE = "gamespace_pulse_bass_haptics_disabled"
++         const val KEY_FORCE_120HZ = "gamespace_force_120hz"
++         const val KEY_SUPER_PERFORMANCE_MODE = "gamespace_super_performance_mode"
++         const val KEY_RELAXED_THERMAL_POLICY = "gamespace_relaxed_thermal_policy"
+      }
+  }
+diff --cc app/src/main/java/io/chaldeaprjkt/gamespace/data/GameSession.kt
+index cfa81ca,ed986ab..0000000
+--- a/app/src/main/java/io/chaldeaprjkt/gamespace/data/GameSession.kt
++++ b/app/src/main/java/io/chaldeaprjkt/gamespace/data/GameSession.kt
+@@@ -62,7 -74,11 +75,12 @@@ class GameSession @Inject constructor
+              headsup = systemSettings.headsup,
+              threeScreenshot = systemSettings.threeScreenshot,
+              ringerMode = audioManager.ringerModeInternal,
+ +            pulseBassHaptics = systemSettings.pulseBassHaptics,
++             adbEnabled = systemSettings.adbEnabled,
++             peakRefreshRate = systemSettings.peakRefreshRate,
++             minRefreshRate = systemSettings.minRefreshRate,
++             lowPowerMode = systemSettings.lowPowerMode,
++             hardwareFreqSnapshot = hwFreqSnapshot,
+          )
+          if (appSettings.noAutoBrightness) {
+              systemSettings.autoBrightness = false
+@@@ -80,9 -95,16 +98,19 @@@
+          if (appSettings.stayAwake) {
+              systemSettings.stayAwake = true
+          }
+ +        if (appSettings.noPulseBassHaptics) {
+ +            systemSettings.pulseBassHaptics = 0
+ +        }
++         if (appSettings.force120Hz) {
++             systemSettings.peakRefreshRate = 120f
++             systemSettings.minRefreshRate = 120f
++         }
++         if (appSettings.superPerformanceMode) {
++             systemSettings.lowPowerMode = false
++         }
++         AlphaPowerProfile.applyGameSession(
++             appSettings.superPerformanceMode || appSettings.relaxedThermalPolicy,
++         )
+      }
+  
+      fun unregister() {
+@@@ -100,9 -122,17 +129,20 @@@
+          if (appSettings.ringerMode != 3) {
+              audioManager.ringerModeInternal = orig.ringerMode
+          }
+ +        if (appSettings.noPulseBassHaptics) {
+ +            systemSettings.pulseBassHaptics = orig.pulseBassHaptics
+ +        }
++         if (appSettings.force120Hz) {
++             orig.peakRefreshRate?.let { systemSettings.peakRefreshRate = it }
++             orig.minRefreshRate?.let { systemSettings.minRefreshRate = it }
++         }
++         try {
++             orig.hardwareFreqSnapshot?.let { SessionHardwareFreq.restore(it) }
++         } catch (_: Exception) {
++         }
++         if (appSettings.superPerformanceMode) {
++             orig.lowPowerMode?.let { systemSettings.lowPowerMode = it }
++         }
+          systemSettings.stayAwake = false
+          state = null
+      }
+diff --cc app/src/main/java/io/chaldeaprjkt/gamespace/data/SessionState.kt
+index 9e8c7e9,6decca4..0000000
+--- a/app/src/main/java/io/chaldeaprjkt/gamespace/data/SessionState.kt
++++ b/app/src/main/java/io/chaldeaprjkt/gamespace/data/SessionState.kt
+@@@ -27,5 -26,9 +27,10 @@@ data class SessionState
+      var headsup: Boolean? = null,
+      var threeScreenshot: Int = 0,
+      var ringerMode: Int = AudioManager.RINGER_MODE_NORMAL,
+ +    var pulseBassHaptics: Int = 0,
++     var adbEnabled: Boolean? = null,
++     var peakRefreshRate: Float? = null,
++     var minRefreshRate: Float? = null,
++     var lowPowerMode: Boolean? = null,
++     var hardwareFreqSnapshot: SessionHardwareFreq.HardwareFreqSnapshot? = null,
+  )
+diff --cc app/src/main/java/io/chaldeaprjkt/gamespace/data/SystemSettings.kt
+index 060904b,6f83fad..0000000
+--- a/app/src/main/java/io/chaldeaprjkt/gamespace/data/SystemSettings.kt
++++ b/app/src/main/java/io/chaldeaprjkt/gamespace/data/SystemSettings.kt
+@@@ -147,18 -134,62 +147,75 @@@ class SystemSettings @Inject constructo
+              )
+          }
+  
+ +    var pulseBassHaptics
+ +        get() =
+ +            Settings.Secure.getIntForUser(
+ +                resolver, Settings.Secure.PULSE_BASS_HAPTICS, 0,
+ +                UserHandle.USER_CURRENT
+ +            )
+ +        set(value) {
+ +            Settings.Secure.putIntForUser(
+ +                resolver, Settings.Secure.PULSE_BASS_HAPTICS,
+ +                value, UserHandle.USER_CURRENT
+ +            )
+ +        }
+ +
++     var adbEnabled
++         get() = Settings.Global.getInt(
++             resolver, Settings.Global.ADB_ENABLED, 0,
++         ) == 1
++         set(it) {
++             Settings.Global.putInt(
++                 resolver, Settings.Global.ADB_ENABLED,
++                 it.toInt(),
++             )
++         }
++ 
++     var peakRefreshRate: Float
++         get() = Settings.System.getFloatForUser(
++             resolver,
++             Settings.System.PEAK_REFRESH_RATE,
++             120f,
++             UserHandle.USER_CURRENT,
++         )
++         set(value) {
++             Settings.System.putFloatForUser(
++                 resolver,
++                 Settings.System.PEAK_REFRESH_RATE,
++                 value,
++                 UserHandle.USER_CURRENT,
++             )
++         }
++ 
++     var minRefreshRate: Float
++         get() = Settings.System.getFloatForUser(
++             resolver,
++             Settings.System.MIN_REFRESH_RATE,
++             60f,
++             UserHandle.USER_CURRENT,
++         )
++         set(value) {
++             Settings.System.putFloatForUser(
++                 resolver,
++                 Settings.System.MIN_REFRESH_RATE,
++                 value,
++                 UserHandle.USER_CURRENT,
++             )
++         }
++ 
++     var lowPowerMode: Boolean
++         get() = Settings.Global.getInt(
++             resolver,
++             Settings.Global.LOW_POWER_MODE,
++             0,
++         ) == 1
++         set(enabled) {
++             Settings.Global.putInt(
++                 resolver,
++                 Settings.Global.LOW_POWER_MODE,
++                 if (enabled) 1 else 0,
++             )
++         }
++ 
+      private fun Boolean.toInt() = if (this) 1 else 0
+  }
+diff --cc app/src/main/res/values-zh-rCN/strings.xml
+index d0fcc4a,19bbbfe..0000000
+--- a/app/src/main/res/values-zh-rCN/strings.xml
++++ b/app/src/main/res/values-zh-rCN/strings.xml
+@@@ -141,10 -141,19 +141,20 @@@
+      <string name="game_optimization_title">启动优化</string>
+      <string name="game_memory_management_title">智能内存管理</string>
+      <string name="game_memory_management_summary">启动游戏时自动清除后台应用</string>
+ -    <string name="game_load_priority_title">加载优先级</string>
+ -    <string name="game_load_priority_summary">设置游戏启动时的资源优先级</string>
+      <string name="game_cache_management_title">缓存管理</string>
+      <string name="game_cache_management_summary">优化游戏缓存以加快加载时间</string>
+ -    <string name="game_memory_boosted">Memory boosted</string>
+ +    <string name="game_memory_boosted">内存已增强</string>
+ +    <!-- Game auto-detect -->
+ +    <string name="auto_game_detect_title">自动检测游戏</string>
+ +    <string name="auto_game_detect_summary">自动添加被开发者标记为游戏的应用</string>
++     <string name="super_mode_title">超级破坏神模式</string>
++     <string name="super_mode_force_120hz_title">游戏会话内强制 120Hz</string>
++     <string name="super_mode_force_120hz_summary">游戏空间会话期间临时将显示刷新率锁定为 120Hz</string>
++     <string name="super_mode_performance_title">高性能锁频</string>
++     <string name="super_mode_performance_summary">游戏会话期间将 CPU、GPU 强制锁定在各自最高频率，并关闭省电模式；结束会话后自动恢复原先的调度与频率限制。</string>
++     <string name="super_mode_thermal_title">放宽温控策略</string>
++     <string name="super_mode_thermal_summary">允许更高持续负载，并保留 53°C 保护</string>
++     <string name="super_mode_danger_dialog_title">风险警告</string>
++     <string name="super_mode_danger_dialog_message">此功能可能会对你的手机造成不可逆的损坏，启用此功能前请先确保手机连接外部散热器，如造成设备损坏等情况，需自行承担风险。</string>
++     <string name="super_mode_overheat_warning">温度过高（≥53°C），游戏空间将结束会话并返回桌面。</string>
+  </resources>
+* Unmerged path app/src/main/java/io/chaldeaprjkt/gamespace/data/AppSettings.kt
+* Unmerged path app/src/main/java/io/chaldeaprjkt/gamespace/data/GameSession.kt
+* Unmerged path app/src/main/java/io/chaldeaprjkt/gamespace/data/SessionState.kt
+* Unmerged path app/src/main/java/io/chaldeaprjkt/gamespace/data/SystemSettings.kt
+diff --git a/app/src/main/java/io/chaldeaprjkt/gamespace/gamebar/SessionService.kt b/app/src/main/java/io/chaldeaprjkt/gamespace/gamebar/SessionService.kt
+index 35ba42f..195c2af 100644
+--- a/app/src/main/java/io/chaldeaprjkt/gamespace/gamebar/SessionService.kt
++++ b/app/src/main/java/io/chaldeaprjkt/gamespace/gamebar/SessionService.kt
+@@ -21,15 +21,19 @@ import android.annotation.SuppressLint
+ import android.app.GameManager
+ import android.app.NotificationManager
+ import android.app.Service
++import android.content.BroadcastReceiver
+ import android.content.Context
+ import android.content.Intent
++import android.content.IntentFilter
+ import android.content.res.Configuration
++import android.os.Build
+ import android.os.Handler
+ import android.os.IBinder
+ import android.os.Looper
+ import android.os.UserHandle
+ import android.util.Log
+ import android.view.WindowManager
++import android.widget.Toast
+ import com.android.axion.platform.AxPlatformClient
+ import dagger.hilt.android.AndroidEntryPoint
+ import com.google.gson.Gson
+@@ -68,6 +72,36 @@ class SessionService : Hilt_SessionService() {
+     private var dndEnabledByUs = false
+     private var previousDndFilter = NotificationManager.INTERRUPTION_FILTER_ALL
+ 
++    private val mainHandler = Handler(Looper.getMainLooper())
++    private var thermalProtectionTriggered = false
++
++    private val batteryReceiver = object : BroadcastReceiver() {
++        override fun onReceive(context: Context?, intent: Intent?) {
++            val thermalProtectionEnabled =
++                appSettings.superPerformanceMode || appSettings.relaxedThermalPolicy
++            if (!thermalProtectionEnabled || thermalProtectionTriggered) return
++            val tempDeci = intent?.getIntExtra("temperature", 0) ?: 0
++            val tempC = tempDeci / 10f
++            if (tempC >= THERMAL_CUTOFF_C) {
++                thermalProtectionTriggered = true
++                Toast.makeText(
++                    this@SessionService,
++                    getString(io.chaldeaprjkt.gamespace.R.string.super_mode_overheat_warning),
++                    Toast.LENGTH_LONG,
++                ).show()
++                mainHandler.postDelayed({
++                    stopGameSession()
++                    stopSelf()
++                    val homeIntent = Intent(Intent.ACTION_MAIN).apply {
++                        addCategory(Intent.CATEGORY_HOME)
++                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++                    }
++                    startActivity(homeIntent)
++                }, OVERHEAT_EXIT_DELAY_MS)
++            }
++        }
++    }
++
+     @SuppressLint("WrongConstant")
+     override fun onCreate() {
+         super.onCreate()
+@@ -82,7 +116,6 @@ class SessionService : Hilt_SessionService() {
+         tileRepository.init(platform)
+ 
+         val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+-        val mainHandler = Handler(Looper.getMainLooper())
+ 
+         mapperController = MapperController(
+             context = this,
+@@ -107,6 +140,13 @@ class SessionService : Hilt_SessionService() {
+             mapperController = mapperController,
+         )
+         sidebar.onCreate()
++        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++            registerReceiver(batteryReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
++        } else {
++            @Suppress("DEPRECATION")
++            registerReceiver(batteryReceiver, filter)
++        }
+     }
+ 
+     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+@@ -145,7 +185,8 @@ class SessionService : Hilt_SessionService() {
+         
+         Log.i(TAG, "Starting game session for $packageName")
+         currentPackage = packageName
+-        
++        thermalProtectionTriggered = false
++
+         session.unregister()
+         session.register(packageName)
+         
+@@ -191,17 +232,26 @@ class SessionService : Hilt_SessionService() {
+     private fun applyGameModeConfig(app: String) {
+         val userGame = settings.userGames.firstOrNull { it.packageName == app }
+         val preferred = userGame?.mode ?: GameModeUtils.defaultPreferredMode
+-        
++
+         gameModeUtils.activeGame = userGame
+-        
++
+         val availableModes = gameManager.getAvailableGameModes(app)
+         if (availableModes.contains(preferred)) {
+             gameManager.setGameMode(app, preferred)
+         }
++        if (appSettings.superPerformanceMode &&
++            availableModes.contains(GameManager.GAME_MODE_PERFORMANCE)
++        ) {
++            gameManager.setGameMode(app, GameManager.GAME_MODE_PERFORMANCE)
++        }
+     }
+ 
+     override fun onDestroy() {
+         Log.d(TAG, "SessionService destroyed")
++        try {
++            unregisterReceiver(batteryReceiver)
++        } catch (_: Exception) {
++        }
+         stopGameSession()
+         tileRepository.dispose()
+         gameModeUtils.unbind()
+@@ -213,6 +263,8 @@ class SessionService : Hilt_SessionService() {
+ 
+     companion object {
+         const val TAG = "SessionService"
++        private const val THERMAL_CUTOFF_C = 53f
++        private const val OVERHEAT_EXIT_DELAY_MS = 3000L
+         const val ACTION_START = "game_start"
+         const val ACTION_STOP = "game_stop"
+         const val EXTRA_PACKAGE_NAME = "package_name"
+diff --git a/app/src/main/java/io/chaldeaprjkt/gamespace/settings/SettingsFragment.kt b/app/src/main/java/io/chaldeaprjkt/gamespace/settings/SettingsFragment.kt
+index 2d52d14..e488f74 100644
+--- a/app/src/main/java/io/chaldeaprjkt/gamespace/settings/SettingsFragment.kt
++++ b/app/src/main/java/io/chaldeaprjkt/gamespace/settings/SettingsFragment.kt
+@@ -15,6 +15,7 @@
+  */
+ package io.chaldeaprjkt.gamespace.settings
+ 
++import android.app.AlertDialog
+ import android.content.Intent
+ import android.os.Build
+ import android.os.Bundle
+@@ -25,13 +26,13 @@ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.preference.Preference
+ import androidx.preference.PreferenceCategory
+ import androidx.preference.SwitchPreferenceCompat
+-import androidx.preference.ListPreference
+ 
+ import com.android.settingslib.widget.SettingsBasePreferenceFragment
+ 
+ import dagger.hilt.android.AndroidEntryPoint
+ 
+ import io.chaldeaprjkt.gamespace.R
++import io.chaldeaprjkt.gamespace.data.AppSettings
+ import io.chaldeaprjkt.gamespace.data.GameOptimizationManager
+ import io.chaldeaprjkt.gamespace.preferences.AppListPreferences
+ import io.chaldeaprjkt.gamespace.preferences.QuickStartAppPreference
+@@ -50,6 +51,12 @@ class SettingsFragment : Hilt_SettingsFragment(),
+     @Inject
+     lateinit var gameOptimization: GameOptimizationManager
+ 
++    @Inject
++    lateinit var appSettings: AppSettings
++
++    private var superPerformancePreference: SwitchPreferenceCompat? = null
++    private var relaxedThermalPreference: SwitchPreferenceCompat? = null
++
+     private val selectorResult =
+         registerForActivityResult(
+             ActivityResultContracts.StartActivityForResult()
+@@ -108,7 +115,6 @@ class SettingsFragment : Hilt_SettingsFragment(),
+                 true
+             }
+ 
+-        // Game Optimization preferences
+         findPreference<SwitchPreferenceCompat>("game_memory_management")?.apply {
+             isChecked = gameOptimization.isMemoryManagementEnabled
+             onPreferenceChangeListener = this@SettingsFragment
+@@ -118,6 +124,23 @@ class SettingsFragment : Hilt_SettingsFragment(),
+             isChecked = gameOptimization.isCacheManagementEnabled
+             onPreferenceChangeListener = this@SettingsFragment
+         }
++
++        findPreference<SwitchPreferenceCompat>("gamespace_force_120hz")?.apply {
++            isChecked = appSettings.force120Hz
++            onPreferenceChangeListener = this@SettingsFragment
++        }
++
++        superPerformancePreference =
++            findPreference<SwitchPreferenceCompat>("gamespace_super_performance_mode")?.apply {
++                isChecked = appSettings.superPerformanceMode
++                onPreferenceChangeListener = this@SettingsFragment
++            }
++
++        relaxedThermalPreference =
++            findPreference<SwitchPreferenceCompat>("gamespace_relaxed_thermal_policy")?.apply {
++                isChecked = appSettings.relaxedThermalPolicy
++                onPreferenceChangeListener = this@SettingsFragment
++            }
+     }
+ 
+     override fun onResume() {
+@@ -139,7 +162,7 @@ class SettingsFragment : Hilt_SettingsFragment(),
+ 
+     override fun getSavedQuickStartApps(): String {
+         val prefs = preferenceManager.sharedPreferences ?: return ""
+-        return prefs.getString(io.chaldeaprjkt.gamespace.data.AppSettings.KEY_QUICK_START_APPS, "") ?: ""
++        return prefs.getString(AppSettings.KEY_QUICK_START_APPS, "") ?: ""
+     }
+ 
+     override fun saveQuickStartApps(apps: String) { /* no-op */ }
+@@ -154,7 +177,51 @@ class SettingsFragment : Hilt_SettingsFragment(),
+                 gameOptimization.isCacheManagementEnabled = newValue as Boolean
+                 return true
+             }
++            "gamespace_force_120hz" -> {
++                appSettings.force120Hz = newValue as Boolean
++                return true
++            }
++            "gamespace_super_performance_mode" -> {
++                val enabled = newValue as Boolean
++                return handleDangerousToggle(
++                    enabled = enabled,
++                    targetPreference = superPerformancePreference,
++                    save = { appSettings.superPerformanceMode = it },
++                )
++            }
++            "gamespace_relaxed_thermal_policy" -> {
++                val enabled = newValue as Boolean
++                return handleDangerousToggle(
++                    enabled = enabled,
++                    targetPreference = relaxedThermalPreference,
++                    save = { appSettings.relaxedThermalPolicy = it },
++                )
++            }
++        }
++        return false
++    }
++
++    private fun handleDangerousToggle(
++        enabled: Boolean,
++        targetPreference: SwitchPreferenceCompat?,
++        save: (Boolean) -> Unit,
++    ): Boolean {
++        if (!enabled) {
++            save(false)
++            return true
+         }
++        AlertDialog.Builder(requireContext())
++            .setTitle(R.string.super_mode_danger_dialog_title)
++            .setMessage(R.string.super_mode_danger_dialog_message)
++            .setPositiveButton(android.R.string.ok) { _, _ ->
++                save(true)
++                targetPreference?.isChecked = true
++            }
++            .setNegativeButton(android.R.string.cancel) { _, _ ->
++                save(false)
++                targetPreference?.isChecked = false
++            }
++            .show()
+         return false
+     }
+ }
+* Unmerged path app/src/main/res/values-zh-rCN/strings.xml
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 7f1c84f..cd8b618 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -169,6 +169,18 @@
+     <string name="game_cache_management_summary">Optimize game cache for faster loading times</string>
+     <string name="game_memory_boosted">Memory boosted</string>
+ 
++    <!-- Super destruction mode (per-game session options) -->
++    <string name="super_mode_title">Super Destruction Mode</string>
++    <string name="super_mode_force_120hz_title">Force 120Hz in game session</string>
++    <string name="super_mode_force_120hz_summary">Temporarily lock display to 120Hz while Game Space session is active</string>
++    <string name="super_mode_performance_title">High performance lock</string>
++    <string name="super_mode_performance_summary">During a game session, force CPU and GPU to their maximum frequencies; battery saver is disabled. Original limits are restored when the session ends.</string>
++    <string name="super_mode_thermal_title">Relax thermal policy</string>
++    <string name="super_mode_thermal_summary">Allow higher sustained load with 53°C protection</string>
++    <string name="super_mode_danger_dialog_title">Risk warning</string>
++    <string name="super_mode_danger_dialog_message">This may damage your device. Use external cooling. You are responsible for any damage from enabling these options.</string>
++    <string name="super_mode_overheat_warning">Battery temperature is 53°C or higher. Session will end for safety.</string>
++
+     <!-- Game auto-detect -->
+     <string name="auto_game_detect_title">Auto game detection</string>
+     <string name="auto_game_detect_summary">Automatically add apps marked as games by their developer</string>
+diff --git a/app/src/main/res/xml/root_preferences.xml b/app/src/main/res/xml/root_preferences.xml
+index c0e671d..ca715e5 100644
+--- a/app/src/main/res/xml/root_preferences.xml
++++ b/app/src/main/res/xml/root_preferences.xml
+@@ -42,6 +42,30 @@
+ 
+     </PreferenceCategory>
+ 
++    <PreferenceCategory
++        android:key="super_mode_preferences"
++        android:title="@string/super_mode_title">
++
++        <SwitchPreferenceCompat
++            android:key="gamespace_force_120hz"
++            android:title="@string/super_mode_force_120hz_title"
++            android:summary="@string/super_mode_force_120hz_summary"
++            android:defaultValue="false" />
++
++        <SwitchPreferenceCompat
++            android:key="gamespace_super_performance_mode"
++            android:title="@string/super_mode_performance_title"
++            android:summary="@string/super_mode_performance_summary"
++            android:defaultValue="false" />
++
++        <SwitchPreferenceCompat
++            android:key="gamespace_relaxed_thermal_policy"
++            android:title="@string/super_mode_thermal_title"
++            android:summary="@string/super_mode_thermal_summary"
++            android:defaultValue="false" />
++
++    </PreferenceCategory>
++
+     <PreferenceCategory
+         android:key="in_game_preferences"
+         android:title="@string/in_game_preferences_title">

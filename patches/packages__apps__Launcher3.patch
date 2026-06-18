@@ -1,0 +1,321 @@
+diff --cc res/xml/launcher_misc_preferences.xml
+index 8af892e4,c4807bfe..00000000
+--- a/res/xml/launcher_misc_preferences.xml
++++ b/res/xml/launcher_misc_preferences.xml
+@@@ -41,16 -37,10 +41,6 @@@
+          <intent android:action="android.settings.ACTION_CONTENT_SUGGESTIONS_SETTINGS" />
+      </androidx.preference.PreferenceScreen>
+  
+-      <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+-         android:key="pref_blur_depth"
+-         android:title="@string/background_blur_title"
+-         android:summary="@string/background_blur_summary"
+-         android:persistent="true"
+-         android:max="175"
+-         settings:min="0"
+-         settings:units="px"
+-         android:defaultValue="0" />
+ - <Preference
+ -        android:key="pref_trust_apps"
+ -        android:title="@string/trust_apps_manager_name" />
+--
+      <com.android.launcher3.settings.preference.RestartPreference
+          android:key="pref_restart"
+          android:title="@string/pref_restart_title"
+diff --git a/quickstep/src/com/android/launcher3/statehandlers/DepthController.java b/quickstep/src/com/android/launcher3/statehandlers/DepthController.java
+index bd4d7373..b5a75195 100644
+--- a/quickstep/src/com/android/launcher3/statehandlers/DepthController.java
++++ b/quickstep/src/com/android/launcher3/statehandlers/DepthController.java
+@@ -194,7 +194,7 @@ public class DepthController extends BaseDepthController implements StateHandler
+ 
+     public void dump(String prefix, PrintWriter writer) {
+         writer.println(prefix + "DepthController");
+-        writer.println(prefix + "\tmMaxBlurRadius=" + mMaxBlurRadius);
++        writer.println(prefix + "\tmaxBlurRadiusPx=" + getMaxBlurRadiusForState());
+         writer.println(prefix + "\tmCrossWindowBlursEnabled=" + mCrossWindowBlursEnabled);
+         writer.println(prefix + "\tmBaseSurface=" + mBaseSurface);
+         writer.println(prefix + "\tmBaseSurfaceOverride=" + mBaseSurfaceOverride);
+diff --git a/quickstep/src/com/android/quickstep/util/BaseDepthController.java b/quickstep/src/com/android/quickstep/util/BaseDepthController.java
+index 0434be50..a0b0e8b9 100644
+--- a/quickstep/src/com/android/quickstep/util/BaseDepthController.java
++++ b/quickstep/src/com/android/quickstep/util/BaseDepthController.java
+@@ -39,6 +39,7 @@ import androidx.annotation.VisibleForTesting;
+ import com.android.app.animation.Interpolators;
+ import com.android.launcher3.Flags;
+ import com.android.launcher3.Launcher;
++import com.android.launcher3.LauncherState;
+ import com.android.launcher3.LauncherPrefs;
+ import com.android.launcher3.LauncherState;
+ import com.android.launcher3.R;
+@@ -84,9 +85,19 @@ public class BaseDepthController {
+     public final MultiProperty widgetDepth;
+ 
+     /**
+-     * Blur radius when completely zoomed out, in pixels.
++     * Blur radius when completely zoomed out, in pixels (workspace default).
+      */
+-    protected final int mMaxBlurRadius;
++    protected int getMaxBlurRadiusForState() {
++        LauncherState state = mLauncher.getStateManager().getState();
++        if (state == LauncherState.OVERVIEW) {
++            return LauncherPrefs.RECENTS_BLUR_DEPTH.get(mLauncher);
++        }
++        if (state == LauncherState.ALL_APPS) {
++            return LauncherPrefs.DRAWER_BLUR_DEPTH.get(mLauncher);
++        }
++        return LauncherPrefs.BLUR_DEPTH.get(mLauncher);
++    }
++
+     protected final WallpaperManager mWallpaperManager;
+     protected boolean mCrossWindowBlursEnabled;
+ 
+@@ -134,7 +145,6 @@ public class BaseDepthController {
+             mCrossWindowBlursEnabled =
+                     CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled();
+         }
+-        mMaxBlurRadius = LauncherPrefs.BLUR_DEPTH.get(mLauncher);
+         mWallpaperManager = activity.getSystemService(WallpaperManager.class);
+ 
+         MultiPropertyFactory<BaseDepthController> depthProperty =
+@@ -229,7 +239,7 @@ public class BaseDepthController {
+ 
+         int previousBlur = mCurrentBlur;
+         int newBlur = mCrossWindowBlursEnabled && !hasOpaqueBg && !mPauseBlurs ? (int) (blurAmount
+-                * mMaxBlurRadius) : 0;
++                * getMaxBlurRadiusForState()) : 0;
+         int delta = Math.abs(newBlur - previousBlur);
+         if (skipSimilarBlur && delta < Utilities.dpToPx(1) && newBlur != 0 && previousBlur != 0
+                 && blurAmount != 1f) {
+diff --git a/res/values-zh-rCN/infinity_strings.xml b/res/values-zh-rCN/infinity_strings.xml
+index 39128813..e7e1b892 100644
+--- a/res/values-zh-rCN/infinity_strings.xml
++++ b/res/values-zh-rCN/infinity_strings.xml
+@@ -344,8 +344,12 @@
+     <string name="auto_hide_dots">自动隐藏页面指示器</string>
+     <string name="auto_hide_dots_summary">自动隐藏页面指示点</string>
+     <!-- Background blur -->
+-    <string name="background_blur_title">背景模糊深度</string>
+-    <string name="background_blur_summary">为最近任务和应用抽屉设置模糊深度级别</string>
++    <string name="background_blur_title">桌面模糊深度</string>
++    <string name="background_blur_summary">主屏幕工作区的最大模糊半径（不含最近任务与应用抽屉）。</string>
++    <string name="recents_blur_title">最近任务模糊深度</string>
++    <string name="recents_blur_summary">多任务概览界面的最大背景模糊。</string>
++    <string name="drawer_blur_title">应用抽屉模糊深度</string>
++    <string name="drawer_blur_summary">全部应用抽屉的最大背景模糊。</string>
+     <!-- AppInfo -->
+     <string name="app_info_title">应用信息</string>
+     <string name="app_info_source">来源</string>
+diff --git a/res/values/infinity_strings.xml b/res/values/infinity_strings.xml
+index c816ef00..9faa2a48 100644
+--- a/res/values/infinity_strings.xml
++++ b/res/values/infinity_strings.xml
+@@ -401,8 +401,12 @@
+     <string name="auto_hide_dots_summary">Hide the page indicator dots automatically</string>
+ 
+     <!-- Background blur -->
+-    <string name="background_blur_title">Background blur depth</string>
+-    <string name="background_blur_summary">Set blur depth level for recents and app drawer</string>
++    <string name="background_blur_title">Workspace blur depth</string>
++    <string name="background_blur_summary">Blur radius on the home workspace (not recent tasks or app drawer).</string>
++    <string name="recents_blur_title">Recents blur depth</string>
++    <string name="recents_blur_summary">Maximum blur behind the recent apps overview.</string>
++    <string name="drawer_blur_title">App drawer blur depth</string>
++    <string name="drawer_blur_summary">Maximum blur behind the all-apps drawer.</string>
+ 
+     <!-- AppInfo -->
+     <string name="app_info_title">Application info</string>
+diff --git a/res/xml/launcher_app_drawer_preferences.xml b/res/xml/launcher_app_drawer_preferences.xml
+index b79a24b5..b227cc4e 100644
+--- a/res/xml/launcher_app_drawer_preferences.xml
++++ b/res/xml/launcher_app_drawer_preferences.xml
+@@ -48,6 +48,16 @@
+         settings:units="%"
+         android:defaultValue="100" />
+ 
++    <com.android.launcher3.settings.preferences.CustomSeekBarPreference
++        android:key="pref_drawer_blur_depth"
++        android:title="@string/drawer_blur_title"
++        android:summary="@string/drawer_blur_summary"
++        android:persistent="true"
++        android:max="175"
++        settings:min="0"
++        settings:units="px"
++        android:defaultValue="0" />
++
+     <SwitchPreferenceCompat
+         android:key="pref_app_drawer_custom_color_enabled"
+         android:title="@string/pref_app_drawer_custom_color_title"
+diff --git a/res/xml/launcher_home_screen_preferences.xml b/res/xml/launcher_home_screen_preferences.xml
+index 60bdc797..815bf08f 100644
+--- a/res/xml/launcher_home_screen_preferences.xml
++++ b/res/xml/launcher_home_screen_preferences.xml
+@@ -138,6 +138,16 @@
+             android:defaultValue="false"
+             launcher:iconSpaceReserved="false" />
+ 
++        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
++            android:key="pref_blur_depth"
++            android:title="@string/background_blur_title"
++            android:summary="@string/background_blur_summary"
++            android:persistent="true"
++            android:max="175"
++            settings:min="0"
++            settings:units="px"
++            android:defaultValue="0" />
++
+         <SwitchPreferenceCompat
+             android:key="pref_short_parallax"
+             android:title="@string/short_parallax_title"
+* Unmerged path res/xml/launcher_misc_preferences.xml
+diff --git a/res/xml/launcher_recents_preferences.xml b/res/xml/launcher_recents_preferences.xml
+index a65d3ed4..06d1d7cd 100644
+--- a/res/xml/launcher_recents_preferences.xml
++++ b/res/xml/launcher_recents_preferences.xml
+@@ -69,6 +69,16 @@
+             settings:units="%"
+             android:defaultValue="40" />
+ 
++        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
++            android:key="pref_recents_blur_depth"
++            android:title="@string/recents_blur_title"
++            android:summary="@string/recents_blur_summary"
++            android:persistent="true"
++            android:max="175"
++            settings:min="0"
++            settings:units="px"
++            android:defaultValue="0" />
++
+         <SwitchPreferenceCompat
+             android:key="pref_recents_meminfo"
+             android:title="@string/recents_meminfo_title"
+diff --git a/src/com/android/launcher3/LauncherPrefs.kt b/src/com/android/launcher3/LauncherPrefs.kt
+index 70864371..0d6e688f 100644
+--- a/src/com/android/launcher3/LauncherPrefs.kt
++++ b/src/com/android/launcher3/LauncherPrefs.kt
+@@ -274,6 +274,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
+         @JvmField val APP_DRAWER_STYLE = backedUpItem("pref_app_drawer_style", "normal")
+         @JvmField val AUTO_HIDE_DOTS = backedUpItem("pref_auto_hide_dots", true)
+         @JvmField val BLUR_DEPTH = backedUpItem("pref_blur_depth", 60)
++        @JvmField val RECENTS_BLUR_DEPTH = backedUpItem("pref_recents_blur_depth", 60)
++        @JvmField val DRAWER_BLUR_DEPTH = backedUpItem("pref_drawer_blur_depth", 60)
+         @JvmField val DARK_STATUS_BAR = backedUpItem("pref_dark_status_bar", false)
+         @JvmField val NOTIFICATION_BADGE_COUNT = backedUpItem("pref_notification_badge_count", false)
+         @JvmField val DOCK_MUSIC_SEARCH = backedUpItem("pref_dock_music_search", false)
+diff --git a/src/com/android/launcher3/settings/SettingsAppDrawer.java b/src/com/android/launcher3/settings/SettingsAppDrawer.java
+index e01ae620..fdccb00c 100644
+--- a/src/com/android/launcher3/settings/SettingsAppDrawer.java
++++ b/src/com/android/launcher3/settings/SettingsAppDrawer.java
+@@ -54,6 +54,7 @@ import com.android.launcher3.allapps.AppDrawerStyle;
+ import com.android.launcher3.Utilities;
+ import com.android.launcher3.util.Executors;
+ import com.android.launcher3.util.SettingsCache;
++import com.android.systemui.shared.system.BlurUtils;
+ 
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
+ import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+@@ -124,6 +125,7 @@ public class SettingsAppDrawer extends CollapsingToolbarBaseActivity
+                 LauncherPrefs.DRAWER_SCROLLBAR.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.ALL_APPS_DARK_TEXT.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.APP_DRAWER_STYLE.getSharedPrefKey().equals(key) ||
++                LauncherPrefs.DRAWER_BLUR_DEPTH.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_ENABLED.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_LIGHT.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_DARK.getSharedPrefKey().equals(key) ||
+@@ -211,6 +213,9 @@ public class SettingsAppDrawer extends CollapsingToolbarBaseActivity
+             setPreferencesFromResource(R.xml.launcher_app_drawer_preferences, rootKey);
+ 
+             PreferenceScreen screen = getPreferenceScreen();
++            if (!BlurUtils.supportsBlursOnWindows()) {
++                screen.removePreferenceRecursively(LauncherPrefs.DRAWER_BLUR_DEPTH.getSharedPrefKey());
++            }
+ 
+             mSearchPlacementPref = screen.findPreference(KEY_SEARCH_PLACEMENT);
+             mDrawerStylePref = screen.findPreference(KEY_APP_DRAWER_STYLE);
+diff --git a/src/com/android/launcher3/settings/SettingsHomescreen.java b/src/com/android/launcher3/settings/SettingsHomescreen.java
+index a53e42dd..f50fe7d6 100644
+--- a/src/com/android/launcher3/settings/SettingsHomescreen.java
++++ b/src/com/android/launcher3/settings/SettingsHomescreen.java
+@@ -52,6 +52,7 @@ import com.android.launcher3.R;
+ import com.android.launcher3.Utilities;
+ import com.android.launcher3.util.SettingsCache;
+ import com.android.launcher3.util.VibratorWrapper;
++import com.android.systemui.shared.system.BlurUtils;
+ 
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
+ import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+@@ -115,6 +116,7 @@ public class SettingsHomescreen extends CollapsingToolbarBaseActivity
+     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+         if (LauncherPrefs.SHOW_HOTSEAT_BG.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.HOTSEAT_OPACITY.getSharedPrefKey().equals(key) ||
++                LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.DOCK_SEARCH.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.DOCK_THEME.getSharedPrefKey().equals(key) ||
+                 LauncherPrefs.DOCK_MUSIC_SEARCH.getSharedPrefKey().equals(key) ||
+@@ -216,6 +218,9 @@ public class SettingsHomescreen extends CollapsingToolbarBaseActivity
+             setPreferencesFromResource(R.xml.launcher_home_screen_preferences, rootKey);
+ 
+             PreferenceScreen screen = getPreferenceScreen();
++            if (!BlurUtils.supportsBlursOnWindows()) {
++                screen.removePreferenceRecursively(LauncherPrefs.BLUR_DEPTH.getSharedPrefKey());
++            }
+ 
+             mShowGoogleAppPref = screen.findPreference(KEY_MINUS_ONE);
+             mShowGoogleBarPref = screen.findPreference(LauncherPrefs.DOCK_SEARCH.getSharedPrefKey());
+diff --git a/src/com/android/launcher3/settings/SettingsMisc.java b/src/com/android/launcher3/settings/SettingsMisc.java
+index 1e030184..73d98544 100644
+--- a/src/com/android/launcher3/settings/SettingsMisc.java
++++ b/src/com/android/launcher3/settings/SettingsMisc.java
+@@ -139,7 +139,9 @@ public class SettingsMisc extends CollapsingToolbarBaseActivity
+ 
+     @Override
+     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+-        if (LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key)) {
++        if (LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key)
++                || LauncherPrefs.RECENTS_BLUR_DEPTH.getSharedPrefKey().equals(key)
++                || LauncherPrefs.DRAWER_BLUR_DEPTH.getSharedPrefKey().equals(key)) {
+             LauncherAppState.INSTANCE.executeIfCreated(app -> app.setNeedsRestart());
+         }
+     }
+@@ -318,7 +320,9 @@ public class SettingsMisc extends CollapsingToolbarBaseActivity
+                 return true;
+             }
+ 
+-            if (key.equals(LauncherPrefs.BLUR_DEPTH.getSharedPrefKey())) {
++            if (key.equals(LauncherPrefs.BLUR_DEPTH.getSharedPrefKey())
++                    || key.equals(LauncherPrefs.RECENTS_BLUR_DEPTH.getSharedPrefKey())
++                    || key.equals(LauncherPrefs.DRAWER_BLUR_DEPTH.getSharedPrefKey())) {
+                 return BlurUtils.supportsBlursOnWindows();
+             }
+ 
+diff --git a/src/com/android/launcher3/settings/SettingsRecents.java b/src/com/android/launcher3/settings/SettingsRecents.java
+index f2b5e7e2..e5262ba3 100644
+--- a/src/com/android/launcher3/settings/SettingsRecents.java
++++ b/src/com/android/launcher3/settings/SettingsRecents.java
+@@ -51,6 +51,7 @@ import com.android.launcher3.R;
+ import com.android.launcher3.Utilities;
+ import com.android.launcher3.util.DisplayController;
+ import com.android.launcher3.util.SettingsCache;
++import com.android.systemui.shared.system.BlurUtils;
+ 
+ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
+ import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+@@ -115,7 +116,8 @@ public class SettingsRecents extends CollapsingToolbarBaseActivity
+ 
+     @Override
+     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+-        if (LauncherPrefs.RECENTS_MEMINFO.getSharedPrefKey().equals(key)) {
++        if (LauncherPrefs.RECENTS_MEMINFO.getSharedPrefKey().equals(key)
++                || LauncherPrefs.RECENTS_BLUR_DEPTH.getSharedPrefKey().equals(key)) {
+             LauncherAppState.INSTANCE.executeIfCreated(app -> app.setNeedsRestart());
+         }
+     }
+@@ -296,6 +298,9 @@ public class SettingsRecents extends CollapsingToolbarBaseActivity
+             if (key.equals(RECENTS_CATEGORY_ACTION) || key.equals(RECENTS_STYLE_PREF)) {
+                 return !info.isTablet(info.realBounds);
+             }
++            if (key.equals(LauncherPrefs.RECENTS_BLUR_DEPTH.getSharedPrefKey())) {
++                return BlurUtils.supportsBlursOnWindows();
++            }
+ 
+             return true;
+         }

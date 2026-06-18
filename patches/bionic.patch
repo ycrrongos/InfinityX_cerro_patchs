@@ -1,0 +1,221 @@
+diff --cc libc/bionic/system_property_api.cpp
+index 6d395c2,f57f194..0000000
+--- a/libc/bionic/system_property_api.cpp
++++ b/libc/bionic/system_property_api.cpp
+@@@ -215,27 -232,13 +232,14 @@@ const prop_info* __system_property_find
+    return system_properties.FindNth(n);
+  }
+  
+- struct ForeachOverrideCtx {
+-     void (*original_callback)(const prop_info* pi, void* cookie);
+-     void* original_cookie;
+- };
+- 
+- static void foreach_callback_intercept(const prop_info* pi, void* cookie) {
+-     auto* ctx = static_cast<ForeachOverrideCtx*>(cookie);
+-     char name_buf[PROP_NAME_MAX];
+-     char value_buf[PROP_VALUE_MAX];
+-     __system_property_read(pi, name_buf, value_buf);
+-     if (custom_rom_hide_should_hide_prop(name_buf)) {
+-         return;
+-     }
+-     ctx->original_callback(pi, ctx->original_cookie);
+- }
+- 
+  __BIONIC_WEAK_FOR_NATIVE_BRIDGE
+  int __system_property_foreach(void (*propfn)(const prop_info* pi, void* cookie), void* cookie) {
+-     if (!propfn) return -1;
+-     ForeachOverrideCtx ctx{propfn, cookie};
+-     return system_properties.Foreach(foreach_callback_intercept, &ctx);
+++  if (!propfn) return -1;
++   if (!custom_rom_hide_is_app_process()) {
++     return system_properties.Foreach(propfn, cookie);
++   }
++   ForeachFilterCtx ctx{propfn, cookie};
++   return system_properties.Foreach(foreach_filter_callback, &ctx);
+  }
+  
+  __BIONIC_WEAK_FOR_NATIVE_BRIDGE
+diff --git a/libc/bionic/custom_rom_hide.cpp b/libc/bionic/custom_rom_hide.cpp
+index e2b1f58..e7541c6 100644
+--- a/libc/bionic/custom_rom_hide.cpp
++++ b/libc/bionic/custom_rom_hide.cpp
+@@ -105,9 +105,37 @@ static inline ssize_t raw_readlinkat(const char* path, char* buf, size_t size) {
+ 
+ static const char* const kAllowlistedPackages[] = {
+     "com.infinity.updater",
++    "com.infinity.suite",
++    // InfinitySuite UI is compiled into Settings (see packages/apps/Settings/Android.bp).
++    "com.android.settings",
+     nullptr
+ };
+ 
++static const PrefixEntry kHiddenPropPrefixes[] = {
++    PE("persist.sys.pixelprops"),
++    PE("persist.sys.pihooks"),
++    PE("persist.sys.infinity.spx"),
++    PE("persist.sys.infinity.pih_"),
++    PE("persist.sys.gameprops"),
++    PE("persist.sys.disguise_props_for_music_app"),
++};
++
++static const char* const kHiddenExactProps[] = {
++    "ro.infinity.stealth",
++    "persist.sys.infinity.stealth_mode",
++    nullptr
++};
++
++static bool prop_name_matches_hidden_prefix(const char* name) {
++    if (!name) return false;
++    for (size_t i = 0; i < sizeof(kHiddenPropPrefixes) / sizeof(kHiddenPropPrefixes[0]); ++i) {
++        const PrefixEntry* p = &kHiddenPropPrefixes[i];
++        if (strncmp(name, p->str, p->len) != 0) continue;
++        if (name[p->len] == '\0' || name[p->len] == '.') return true;
++    }
++    return false;
++}
++
+ static bool compute_allowlisted() {
+     int fd = raw_openat("/proc/self/cmdline", O_RDONLY);
+     if (fd < 0) return false;
+@@ -571,6 +599,13 @@ bool custom_rom_hide_should_spoof_prop(const char* name, char* value) {
+     if (reinterpret_cast<uintptr_t>(name) < 0x1000000) return false;
+     if (reinterpret_cast<uintptr_t>(value) < 0x1000000) return false;
+     if (!is_app_process()) return false;
++    if (prop_name_matches_hidden_prefix(name)) {
++        value[0] = '\0';
++        return true;
++    }
++    for (const char* const* p = kHiddenExactProps; *p; ++p) {
++        if (strcmp(name, *p) == 0) { value[0] = '\0'; return true; }
++    }
+     for (const char* const* p = kSpoofedEmptyProps; *p; ++p) {
+         if (strcmp(name, *p) == 0) { value[0] = '\0'; return true; }
+     }
+@@ -583,6 +618,10 @@ bool custom_rom_hide_should_spoof_prop(const char* name, char* value) {
+ bool custom_rom_hide_should_hide_prop(const char* name) {
+     if (!name || reinterpret_cast<uintptr_t>(name) < 0x1000000) return false;
+     if (!is_app_process()) return false;
++    if (prop_name_matches_hidden_prefix(name)) return true;
++    for (const char* const* p = kHiddenExactProps; *p; ++p) {
++        if (strcmp(name, *p) == 0) return true;
++    }
+     for (const char* const* p = kSpoofedEmptyProps; *p; ++p) {
+         if (strcmp(name, *p) == 0) return true;
+     }
+* Unmerged path libc/bionic/system_property_api.cpp
+diff --git a/libc/system_properties/include/system_properties/system_properties.h b/libc/system_properties/include/system_properties/system_properties.h
+index ea4f339..6626c6f 100644
+--- a/libc/system_properties/include/system_properties/system_properties.h
++++ b/libc/system_properties/include/system_properties/system_properties.h
+@@ -73,6 +73,8 @@ class SystemProperties {
+ 
+  private:
+   uint32_t ReadMutablePropertyValue(const prop_info* pi, char* value);
++  bool IsNhOverrideEnabled();
++  const char* GetNhOverrideValueForName(const char* name);
+ 
+   // We don't want to use new or malloc in properties (b/31659220), and we don't want to waste a
+   // full page by using mmap(), so we set aside enough space to create any context of the three
+diff --git a/libc/system_properties/system_properties.cpp b/libc/system_properties/system_properties.cpp
+index d5c6b6f..d7ec750 100644
+--- a/libc/system_properties/system_properties.cpp
++++ b/libc/system_properties/system_properties.cpp
+@@ -32,6 +32,7 @@
+ #include <private/android_filesystem_config.h>
+ #include <stdatomic.h>
+ #include <stdlib.h>
++#include <strings.h>
+ #include <string.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
+@@ -53,6 +54,16 @@
+ #define SERIAL_VALUE_LEN(serial) ((serial) >> 24)
+ #define APPCOMPAT_PREFIX "ro.appcompat_override."
+ 
++static constexpr const char* kNhOverrideFlagProp = "persist.sys.nhoverride";
++static constexpr const char* kNhOverrideVerifiedBootStateProp = "ro.boot.verifiedbootstate";
++static constexpr const char* kNhOverrideDeviceStateProp = "ro.boot.vbmeta.device_state";
++
++static bool IsNhOverrideTruthy(const char* value) {
++  if (value == nullptr || value[0] == '\0') return false;
++  return !strcasecmp(value, "1") || !strcasecmp(value, "true") || !strcasecmp(value, "y") ||
++         !strcasecmp(value, "yes") || !strcasecmp(value, "on");
++}
++
+ static bool is_dir(const char* pathname) {
+   struct stat info;
+   if (stat(pathname, &info) == -1) {
+@@ -212,7 +223,47 @@ uint32_t SystemProperties::ReadMutablePropertyValue(const prop_info* pi, char* v
+   return serial;
+ }
+ 
++bool SystemProperties::IsNhOverrideEnabled() {
++  if (!initialized_) return false;
++
++  prop_area* pa = contexts_->GetPropAreaForName(kNhOverrideFlagProp);
++  if (pa == nullptr) return false;
++
++  const prop_info* pi = pa->find(kNhOverrideFlagProp);
++  if (pi == nullptr) return false;
++
++  char value_buf[PROP_VALUE_MAX];
++  if (is_read_only(pi->name)) {
++    if (pi->is_long()) {
++      return IsNhOverrideTruthy(pi->long_value());
++    }
++    return IsNhOverrideTruthy(pi->value);
++  }
++
++  ReadMutablePropertyValue(pi, value_buf);
++  return IsNhOverrideTruthy(value_buf);
++}
++
++const char* SystemProperties::GetNhOverrideValueForName(const char* name) {
++  if (name == nullptr) return nullptr;
++  if (strcmp(name, kNhOverrideVerifiedBootStateProp) && strcmp(name, kNhOverrideDeviceStateProp)) {
++    return nullptr;
++  }
++  if (!IsNhOverrideEnabled()) return nullptr;
++  if (!strcmp(name, kNhOverrideVerifiedBootStateProp)) return "green";
++  if (!strcmp(name, kNhOverrideDeviceStateProp)) return "locked";
++  return nullptr;
++}
++
+ int SystemProperties::Read(const prop_info* pi, char* name, char* value) {
++  if (const char* override = GetNhOverrideValueForName(pi->name); override != nullptr) {
++    size_t len = strlcpy(value, override, PROP_VALUE_MAX);
++    if (name != nullptr) {
++      strlcpy(name, pi->name, PROP_NAME_MAX);
++    }
++    return static_cast<int>(len);
++  }
++
+   uint32_t serial = ReadMutablePropertyValue(pi, value);
+   if (name != nullptr) {
+     size_t namelen = strlcpy(name, pi->name, PROP_NAME_MAX);
+@@ -239,6 +290,12 @@ void SystemProperties::ReadCallback(const prop_info* pi,
+                                     void (*callback)(void* cookie, const char* name,
+                                                      const char* value, uint32_t serial),
+                                     void* cookie) {
++  if (const char* override = GetNhOverrideValueForName(pi->name); override != nullptr) {
++    uint32_t serial = load_const_atomic(&pi->serial, memory_order_relaxed);
++    callback(cookie, pi->name, override, serial);
++    return;
++  }
++
+   // Read only properties don't need to copy the value to a temporary buffer, since it can never
+   // change.  We use relaxed memory order on the serial load for the same reason.
+   if (is_read_only(pi->name)) {
+@@ -257,6 +314,11 @@ void SystemProperties::ReadCallback(const prop_info* pi,
+ }
+ 
+ int SystemProperties::Get(const char* name, char* value) {
++  if (const char* override = GetNhOverrideValueForName(name); override != nullptr) {
++    size_t len = strlcpy(value, override, PROP_VALUE_MAX);
++    return static_cast<int>(len);
++  }
++
+   const prop_info* pi = Find(name);
+ 
+   if (pi != nullptr) {

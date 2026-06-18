@@ -1,0 +1,16 @@
+# Default exempt apps for RiskAppHideUtils (third-party tools that need to see ROM packages).
+# Copied to /product/etc/infinity/ — used when Settings.Secure.lineage_hide_exempt_applist is empty.
+# Users can override in InfinitySuite → 杂项 → Lineage 隐藏排除列表.
+
+com.tsng.hidemyapplist
+bin.mt.plus
+bin.mt.plus.canary
+com.omarea.vtools
+io.github.huskydg.memorydetector
+com.draco.ladb
+moe.shizuku.privileged.api
+com.reveny.nativecheck
+com.topjohnwu.magisk
+com.solohsu.android.edxp.manager
+org.lsposed.manager
+com.infinity.suite

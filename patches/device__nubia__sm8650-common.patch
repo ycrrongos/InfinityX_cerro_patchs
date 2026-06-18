@@ -1,0 +1,1027 @@
+diff --git a/common.mk b/common.mk
+index 0e183fe..626e744 100644
+--- a/common.mk
++++ b/common.mk
+@@ -281,8 +281,11 @@ PRODUCT_PACKAGES += \
+     android.hardware.power-service-qti \
+     libqti-perfd-client
+ 
++# Cerro overrides POWERHINT_XML in device.mk for a daily eco powerhint.
++POWERHINT_XML ?= vendor/qcom/opensource/power/config/pineapple/powerhint.xml
++
+ PRODUCT_COPY_FILES += \
+-    vendor/qcom/opensource/power/config/pineapple/powerhint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.xml
++    $(POWERHINT_XML):$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.xml
+ 
+ # Product characteristics
+ PRODUCT_CHARACTERISTICS := nosdcard
+diff --git a/parts/Android.bp b/parts/Android.bp
+deleted file mode 100644
+index 6a1ac4c..0000000
+--- a/parts/Android.bp
++++ /dev/null
+@@ -1,26 +0,0 @@
+-//
+-// SPDX-FileCopyrightText: 2025 The LineageOS Project
+-// SPDX-License-Identifier: Apache-2.0
+-//
+-
+-android_app {
+-    name: "NubiaParts",
+-    platform_apis: true,
+-    certificate: "platform",
+-    privileged: true,
+-    system_ext_specific: true,
+-
+-    srcs: [
+-        "src/**/*.kt",
+-    ],
+-
+-    resource_dirs: ["res"],
+-
+-    static_libs: [
+-        "org.lineageos.settings.resources",
+-    ],
+-
+-    optimize: {
+-        proguard_flags_files: ["proguard.flags"],
+-    },
+-}
+diff --git a/parts/AndroidManifest.xml b/parts/AndroidManifest.xml
+deleted file mode 100644
+index cc70d69..0000000
+--- a/parts/AndroidManifest.xml
++++ /dev/null
+@@ -1,101 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2025 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-    package="org.lineageos.settings"
+-    android:sharedUserId="android.uid.system">
+-
+-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+-    <uses-permission android:name="android.permission.WAKE_LOCK" />
+-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+-
+-    <application
+-        android:icon="@mipmap/ic_launcher"
+-        android:label="@string/device_settings_app_name"
+-        android:persistent="true"
+-        android:theme="@style/Theme.SubSettingsBase.Expressive">
+-
+-        <receiver
+-            android:name=".BootReceiver"
+-            android:exported="false">
+-            <intent-filter>
+-                <action android:name="android.intent.action.BOOT_COMPLETED" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-        </receiver>
+-
+-        <activity
+-            android:name=".TileActivity"
+-            android:exported="true">
+-            <intent-filter>
+-                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+-            </intent-filter>
+-        </activity>
+-
+-        <activity
+-            android:name=".nubia.NubiaActivity"
+-            android:label="@string/nubia_title"
+-            android:exported="false">
+-            <intent-filter>
+-                <action android:name="com.android.settings.action.IA_SETTINGS" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-            <meta-data
+-                android:name="com.android.settings.category"
+-                android:value="com.android.settings.category.ia.system" />
+-            <meta-data
+-                android:name="com.android.settings.icon_tintable"
+-                android:value="true" />
+-            <meta-data
+-                android:name="com.android.settings.icon"
+-                android:resource="@drawable/ic_nubia"/>
+-            <meta-data
+-                android:name="com.android.settings.summary"
+-                android:resource="@string/nubia_summary" />
+-        </activity>
+-
+-        <activity
+-            android:name=".fan.FanActivity"
+-            android:label="@string/fan_control_title"
+-            android:exported="true">
+-            <intent-filter>
+-                <action android:name="org.lineageos.settings.FAN_SETTINGS" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-        </activity>
+-
+-        <activity
+-            android:name=".trigger.TriggerActivity"
+-            android:label="@string/trigger_buttons_title"
+-            android:exported="true">
+-            <intent-filter>
+-                <action android:name="org.lineageos.settings.TRIGGER_SETTINGS" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-        </activity>
+-
+-        <service
+-            android:name=".fan.FanTileService"
+-            android:exported="true"
+-            android:label="@string/fan_control_title"
+-            android:icon="@drawable/ic_fan"
+-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+-            <intent-filter>
+-                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+-            </intent-filter>
+-        </service>
+-
+-        <service
+-            android:name=".trigger.TriggerTileService"
+-            android:exported="true"
+-            android:label="@string/trigger_buttons_title"
+-            android:icon="@drawable/ic_triggers"
+-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+-            <intent-filter>
+-                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+-            </intent-filter>
+-        </service>
+-    </application>
+-</manifest>
+diff --git a/parts/proguard.flags b/parts/proguard.flags
+deleted file mode 100644
+index 3dbac7b..0000000
+--- a/parts/proguard.flags
++++ /dev/null
+@@ -1,3 +0,0 @@
+--keep class org.lineageos.settings.* {
+-  *;
+-}
+diff --git a/parts/res/drawable/ic_fan.xml b/parts/res/drawable/ic_fan.xml
+deleted file mode 100644
+index d11ba29..0000000
+--- a/parts/res/drawable/ic_fan.xml
++++ /dev/null
+@@ -1,14 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2025 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="24dp"
+-    android:height="24dp"
+-    android:viewportWidth="960"
+-    android:viewportHeight="960">
+-  <path
+-      android:fillColor="#FFFFFF"
+-      android:pathData="M424,880Q373,880 346.5,849.5Q320,819 320,780Q320,754 331.5,729.5Q343,705 367,689Q389,675 402.5,653Q416,631 421,606Q415,603 409,600Q403,597 398,593L306,626Q289,632 273,636Q257,640 240,640Q177,640 128.5,585Q80,530 80,424Q80,373 110.5,346.5Q141,320 179,320Q205,320 230,331.5Q255,343 271,367Q285,389 307,402.5Q329,416 354,421Q357,415 360,409Q363,403 367,398L334,306Q328,289 324,273Q320,257 320,241Q320,177 375,128.5Q430,80 536,80Q587,80 613.5,110.5Q640,141 640,179Q640,205 628.5,230Q617,255 593,271Q571,285 557.5,307Q544,329 539,354Q545,357 551,360Q557,363 562,367L654,333Q671,327 686.5,323.5Q702,320 719,320Q800,320 840,387Q880,454 880,536Q880,587 848,613.5Q816,640 777,640Q752,640 728.5,628.5Q705,617 689,593Q675,571 653,557.5Q631,544 606,539Q603,545 600,551Q597,557 593,562L626,654Q632,670 636,684.5Q640,699 640,715Q641,780 586,830Q531,880 424,880ZM480,540Q505,540 522.5,522.5Q540,505 540,480Q540,455 522.5,437.5Q505,420 480,420Q455,420 437.5,437.5Q420,455 420,480Q420,505 437.5,522.5Q455,540 480,540ZM434,348Q440,346 446.5,344.5Q453,343 459,342Q467,300 489.5,264Q512,228 549,204Q554,200 557,194Q560,188 560,179Q560,171 554,165.5Q548,160 536,160Q498,160 450,176.5Q402,193 400,241Q400,250 402.5,258Q405,266 407,273L434,348ZM240,560Q254,560 273,553L348,526Q346,520 344.5,513.5Q343,507 342,501Q300,493 264,470.5Q228,448 204,411Q200,406 193.5,403Q187,400 179,400Q170,400 165,406Q160,412 160,424Q160,478 180.5,519Q201,560 240,560ZM424,800Q471,800 516.5,781Q562,762 560,715Q560,707 557.5,700Q555,693 553,687L526,612Q520,614 513.5,615.5Q507,617 501,618Q493,660 470.5,696Q448,732 411,756Q406,760 402.5,766.5Q399,773 400,780Q401,788 406,794Q411,800 424,800ZM777,560Q786,560 793,555Q800,550 800,536Q800,498 784,449.5Q768,401 719,400Q710,400 702,402Q694,404 687,406L612,434Q614,440 615.5,446.5Q617,453 618,459Q660,467 696,489.5Q732,512 756,549Q759,554 765,557Q771,560 777,560ZM618,459Q618,459 618,459Q618,459 618,459Q618,459 618,459Q618,459 618,459Q618,459 618,459Q618,459 618,459L618,459Q618,459 618,459Q618,459 618,459Q618,459 618,459Q618,459 618,459Q618,459 618,459Q618,459 618,459ZM459,342L459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342Q459,342 459,342ZM342,501Q342,501 342,501Q342,501 342,501Q342,501 342,501Q342,501 342,501Q342,501 342,501Q342,501 342,501Q342,501 342,501Q342,501 342,501Q342,501 342,501Q342,501 342,501L342,501Q342,501 342,501Q342,501 342,501ZM501,618Q501,618 501,618Q501,618 501,618Q501,618 501,618Q501,618 501,618Q501,618 501,618Q501,618 501,618Q501,618 501,618Q501,618 501,618L501,618Q501,618 501,618Q501,618 501,618Q501,618 501,618Q501,618 501,618Z" />
+-</vector>
+diff --git a/parts/res/drawable/ic_nubia.xml b/parts/res/drawable/ic_nubia.xml
+deleted file mode 100644
+index 84cf6e5..0000000
+--- a/parts/res/drawable/ic_nubia.xml
++++ /dev/null
+@@ -1,14 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2025 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="24dp"
+-    android:height="24dp"
+-    android:viewportWidth="960"
+-    android:viewportHeight="960">
+-  <path
+-      android:fillColor="#FFFFFF"
+-      android:pathData="M280,920Q247,920 223.5,896.5Q200,873 200,840L200,120Q200,87 223.5,63.5Q247,40 280,40L680,40Q713,40 736.5,63.5Q760,87 760,120L760,280L680,280L680,240L280,240L280,720L680,720L680,680L760,680L760,840Q760,873 736.5,896.5Q713,920 680,920L280,920ZM280,800L280,840Q280,840 280,840Q280,840 280,840L680,840Q680,840 680,840Q680,840 680,840L680,800L280,800ZM680,640L674,590Q666,587 660,583.5Q654,580 648,574L602,594L562,524L602,494Q600,486 600,479Q600,472 602,464L562,434L604,366L648,384Q654,379 660,376Q666,373 674,370L680,320L760,320L766,370Q774,373 780,376Q786,379 792,384L836,366L878,434L838,464Q840,472 840,479Q840,486 838,494L878,524L838,594L792,574Q786,580 780,583.5Q774,587 766,590L760,640L680,640ZM720,540Q746,540 763,523Q780,506 780,480Q780,454 763,437Q746,420 720,420Q694,420 677,437Q660,454 660,480Q660,506 677,523Q694,540 720,540ZM280,160L680,160L680,120Q680,120 680,120Q680,120 680,120L280,120Q280,120 280,120Q280,120 280,120L280,160ZM280,160L280,120Q280,120 280,120Q280,120 280,120L280,120Q280,120 280,120Q280,120 280,120L280,160L280,160ZM280,800L280,800L280,840Q280,840 280,840Q280,840 280,840L280,840Q280,840 280,840Q280,840 280,840L280,800Z" />
+-</vector>
+diff --git a/parts/res/drawable/ic_triggers.xml b/parts/res/drawable/ic_triggers.xml
+deleted file mode 100644
+index 85588d9..0000000
+--- a/parts/res/drawable/ic_triggers.xml
++++ /dev/null
+@@ -1,14 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2025 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="24dp"
+-    android:height="24dp"
+-    android:viewportWidth="960"
+-    android:viewportHeight="960">
+-  <path
+-      android:fillColor="#FFFFFF"
+-      android:pathData="M480,306L480,306L480,306L480,306L480,306L480,306ZM654,480L654,480L654,480L654,480L654,480L654,480ZM306,480L306,480L306,480L306,480L306,480L306,480ZM480,654L480,654L480,654L480,654L480,654L480,654ZM480,420L360,300L360,80L600,80L600,300L480,420ZM660,600L540,480L660,360L880,360L880,600L660,600ZM80,600L80,360L300,360L420,480L300,600L80,600ZM360,880L360,660L480,540L600,660L600,880L360,880ZM480,306L520,266L520,160L440,160L440,266L480,306ZM160,520L266,520L306,480L266,440L160,440L160,520ZM440,800L520,800L520,694L480,654L440,694L440,800ZM694,520L800,520L800,440L694,440L654,480L694,520Z" />
+-</vector>
+diff --git a/parts/res/values/strings.xml b/parts/res/values/strings.xml
+deleted file mode 100644
+index e0fc721..0000000
+--- a/parts/res/values/strings.xml
++++ /dev/null
+@@ -1,23 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2025 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<resources>
+-    <string name="nubia_title">Nubia settings</string>
+-    <string name="nubia_summary">Additional device specific tweaks</string>
+-
+-    <!-- Fan Control -->
+-    <string name="fan_control_title">Fan Control</string>
+-    <string name="fan_control_summary">Control the device cooling fan</string>
+-    <string name="fan_enable_title">Enable Fan</string>
+-    <string name="fan_enable_summary">Turn the cooling fan on or off</string>
+-    <string name="fan_speed_title">Fan Speed</string>
+-    <string name="fan_speed_summary">Adjust fan speed level</string>
+-
+-    <!-- Trigger buttons -->
+-    <string name="trigger_buttons_title">Trigger buttons</string>
+-    <string name="trigger_buttons_summary">Enable or disable trigger buttons</string>
+-    <string name="trigger_buttons_enable_title">Enable trigger buttons</string>
+-    <string name="trigger_buttons_enable_summary">Allow trigger buttons to function normally</string>
+-</resources>
+diff --git a/parts/res/xml/fan_preferences.xml b/parts/res/xml/fan_preferences.xml
+deleted file mode 100644
+index 624e700..0000000
+--- a/parts/res/xml/fan_preferences.xml
++++ /dev/null
+@@ -1,20 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2025 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto">
+-
+-    <com.android.settingslib.widget.MainSwitchPreference
+-        android:key="fan_enable"
+-        android:title="@string/fan_enable_title"
+-        android:summary="@string/fan_enable_summary"
+-        android:defaultValue="false" />
+-
+-    <com.android.settingslib.widget.SliderPreference
+-        android:key="fan_speed_level"
+-        android:title="@string/fan_speed_title"
+-        android:summary="@string/fan_speed_summary"
+-        android:defaultValue="3" />
+-</PreferenceScreen>
+diff --git a/parts/res/xml/nubia_preferences.xml b/parts/res/xml/nubia_preferences.xml
+deleted file mode 100644
+index 8191201..0000000
+--- a/parts/res/xml/nubia_preferences.xml
++++ /dev/null
+@@ -1,24 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2025 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:settings="http://schemas.android.com/apk/res/com.android.settings">
+-
+-    <Preference
+-        android:key="fan"
+-        android:icon="@drawable/ic_fan"
+-        android:summary="@string/fan_control_summary"
+-        android:title="@string/fan_control_title">
+-        <intent android:action="org.lineageos.settings.FAN_SETTINGS" />
+-    </Preference>
+-
+-    <Preference
+-        android:key="trigger"
+-        android:icon="@drawable/ic_triggers"
+-        android:summary="@string/trigger_buttons_summary"
+-        android:title="@string/trigger_buttons_title">
+-        <intent android:action="org.lineageos.settings.TRIGGER_SETTINGS" />
+-    </Preference>
+-</PreferenceScreen>
+diff --git a/parts/res/xml/trigger_preferences.xml b/parts/res/xml/trigger_preferences.xml
+deleted file mode 100644
+index 1fbbd71..0000000
+--- a/parts/res/xml/trigger_preferences.xml
++++ /dev/null
+@@ -1,14 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-     SPDX-FileCopyrightText: 2025 The LineageOS Project
+-     SPDX-License-Identifier: Apache-2.0
+--->
+-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto">
+-
+-    <com.android.settingslib.widget.MainSwitchPreference
+-        android:key="trigger_enable"
+-        android:title="@string/trigger_buttons_enable_title"
+-        android:summary="@string/trigger_buttons_enable_summary"
+-        android:defaultValue="false" />
+-</PreferenceScreen>
+diff --git a/parts/src/org/lineageos/settings/BootReceiver.kt b/parts/src/org/lineageos/settings/BootReceiver.kt
+deleted file mode 100644
+index 26affd8..0000000
+--- a/parts/src/org/lineageos/settings/BootReceiver.kt
++++ /dev/null
+@@ -1,22 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings
+-
+-import android.content.BroadcastReceiver
+-import android.content.Context
+-import android.content.Intent
+-import org.lineageos.settings.fan.FanController
+-import org.lineageos.settings.trigger.TriggerController
+-
+-class BootReceiver : BroadcastReceiver() {
+-
+-    override fun onReceive(context: Context, intent: Intent) {
+-        if (Intent.ACTION_BOOT_COMPLETED == intent.action) {
+-            FanController.restoreSettings(context)
+-            TriggerController.restoreSettings(context)
+-        }
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/TileActivity.kt b/parts/src/org/lineageos/settings/TileActivity.kt
+deleted file mode 100644
+index 50d0f76..0000000
+--- a/parts/src/org/lineageos/settings/TileActivity.kt
++++ /dev/null
+@@ -1,46 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings
+-
+-import android.app.Activity
+-import android.content.ActivityNotFoundException
+-import android.content.ComponentName
+-import android.content.Intent
+-import android.os.Bundle
+-import org.lineageos.settings.fan.FanActivity
+-import org.lineageos.settings.trigger.TriggerActivity
+-
+-class TileActivity : Activity() {
+-
+-    override fun onCreate(savedInstanceState: Bundle?) {
+-        super.onCreate(savedInstanceState)
+-
+-        val sourceClass =
+-            intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName::class.java)
+-
+-        val targetActivity =
+-            when (sourceClass?.className) {
+-                "org.lineageos.settings.fan.FanTileService" -> FanActivity::class.java
+-                "org.lineageos.settings.trigger.TriggerTileService" -> TriggerActivity::class.java
+-                else -> null
+-            }
+-
+-        targetActivity?.let { openActivitySafely(Intent(this, it)) } ?: finish()
+-    }
+-
+-    private fun openActivitySafely(dest: Intent) {
+-        try {
+-            startActivity(
+-                dest.apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+-                }
+-            )
+-        } catch (e: ActivityNotFoundException) {
+-            // Activity not found, just finish
+-        }
+-        finish()
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/fan/FanActivity.kt b/parts/src/org/lineageos/settings/fan/FanActivity.kt
+deleted file mode 100644
+index b7875bf..0000000
+--- a/parts/src/org/lineageos/settings/fan/FanActivity.kt
++++ /dev/null
+@@ -1,28 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.fan
+-
+-import android.os.Bundle
+-import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
+-import com.android.settingslib.collapsingtoolbar.R
+-
+-class FanActivity : CollapsingToolbarBaseActivity() {
+-
+-    override fun onCreate(savedInstanceState: Bundle?) {
+-        super.onCreate(savedInstanceState)
+-
+-        if (savedInstanceState == null) {
+-            supportFragmentManager
+-                .beginTransaction()
+-                .replace(R.id.content_frame, FanFragment(), TAG)
+-                .commit()
+-        }
+-    }
+-
+-    companion object {
+-        private const val TAG = "fan"
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/fan/FanController.kt b/parts/src/org/lineageos/settings/fan/FanController.kt
+deleted file mode 100644
+index 558611a..0000000
+--- a/parts/src/org/lineageos/settings/fan/FanController.kt
++++ /dev/null
+@@ -1,60 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.fan
+-
+-import android.content.Context
+-import org.lineageos.settings.utils.*
+-
+-object FanController {
+-
+-    const val KEY_FAN_ENABLE = "fan_enable"
+-    const val KEY_FAN_SPEED = "fan_speed_level"
+-
+-    const val FAN_ENABLE_NODE = "/sys/kernel/fan/fan_enable"
+-    const val FAN_SPEED_NODE = "/sys/kernel/fan/fan_speed_level"
+-
+-    const val FAN_MIN_SPEED = 1
+-    const val FAN_MAX_SPEED = 5
+-    const val FAN_DEFAULT_SPEED = 3
+-
+-    /*
+-     * Enable or disable the fan
+-     * @return puts the value in place
+-     */
+-    fun setFanEnabled(context: Context, enabled: Boolean) {
+-        putInt(context, KEY_FAN_ENABLE, if (enabled) 1 else 0)
+-        writeLine(FAN_ENABLE_NODE, if (enabled) "1" else "0")
+-    }
+-
+-    /*
+-     * Set the fan speed level
+-     * @return puts the value in place
+-     */
+-    fun setFanSpeed(context: Context, speed: Int) {
+-        putInt(context, KEY_FAN_SPEED, speed)
+-        writeLine(FAN_SPEED_NODE, speed.toString())
+-    }
+-
+-    /*
+-     * Apply both fan state and speed settings
+-     * @return puts the value in place
+-     */
+-    fun applySettings(context: Context, enabled: Boolean, speed: Int) {
+-        setFanEnabled(context, enabled)
+-        setFanSpeed(context, speed)
+-    }
+-
+-    /*
+-     * Restore settings on boot / resume
+-     * @return puts the value in place
+-     */
+-    fun restoreSettings(context: Context) {
+-        val fanEnabled = getInt(context, KEY_FAN_ENABLE, 0) == 1
+-        val fanSpeed = getInt(context, KEY_FAN_SPEED, FAN_DEFAULT_SPEED)
+-
+-        applySettings(context, fanEnabled, fanSpeed)
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/fan/FanFragment.kt b/parts/src/org/lineageos/settings/fan/FanFragment.kt
+deleted file mode 100644
+index 1fcfa0d..0000000
+--- a/parts/src/org/lineageos/settings/fan/FanFragment.kt
++++ /dev/null
+@@ -1,72 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.fan
+-
+-import android.os.Bundle
+-import androidx.preference.Preference
+-import com.android.settingslib.widget.MainSwitchPreference
+-import com.android.settingslib.widget.SettingsBasePreferenceFragment
+-import com.android.settingslib.widget.SliderPreference
+-import org.lineageos.settings.R
+-import org.lineageos.settings.utils.*
+-
+-class FanFragment : SettingsBasePreferenceFragment(), Preference.OnPreferenceChangeListener {
+-
+-    private lateinit var mSwitchBar: MainSwitchPreference
+-    private lateinit var mFanSpeedBar: SliderPreference
+-
+-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+-        addPreferencesFromResource(R.xml.fan_preferences)
+-
+-        val fanEnabled = getInt(requireContext(), FanController.KEY_FAN_ENABLE, 0) == 1
+-        val savedSpeed =
+-            getInt(requireContext(), FanController.KEY_FAN_SPEED, FanController.FAN_DEFAULT_SPEED)
+-
+-        mSwitchBar =
+-            findPreference<MainSwitchPreference>(FanController.KEY_FAN_ENABLE)!!.apply {
+-                setChecked(fanEnabled)
+-                onPreferenceChangeListener = this@FanFragment
+-            }
+-
+-        mFanSpeedBar =
+-            findPreference<SliderPreference>(FanController.KEY_FAN_SPEED)!!.apply {
+-                setMin(FanController.FAN_MIN_SPEED)
+-                setMax(FanController.FAN_MAX_SPEED)
+-                setSliderIncrement(1)
+-                setValue(savedSpeed)
+-                setShowSliderValue(true)
+-                isEnabled = fanEnabled
+-                onPreferenceChangeListener = this@FanFragment
+-            }
+-    }
+-
+-    override fun onPreferenceChange(preference: Preference, newValue: Any): Boolean {
+-        return when (preference.key) {
+-            FanController.KEY_FAN_ENABLE -> {
+-                val isEnabled = newValue as Boolean
+-                val speed =
+-                    getInt(
+-                        requireContext(),
+-                        FanController.KEY_FAN_SPEED,
+-                        FanController.FAN_DEFAULT_SPEED,
+-                    )
+-
+-                mFanSpeedBar.isEnabled = isEnabled
+-                FanController.applySettings(requireContext(), isEnabled, speed)
+-                true
+-            }
+-
+-            FanController.KEY_FAN_SPEED -> {
+-                val speed = newValue as Int
+-
+-                FanController.setFanSpeed(requireContext(), speed)
+-                true
+-            }
+-
+-            else -> false
+-        }
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/fan/FanTileService.kt b/parts/src/org/lineageos/settings/fan/FanTileService.kt
+deleted file mode 100644
+index b78ce85..0000000
+--- a/parts/src/org/lineageos/settings/fan/FanTileService.kt
++++ /dev/null
+@@ -1,35 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.fan
+-
+-import android.service.quicksettings.Tile
+-import android.service.quicksettings.TileService
+-import org.lineageos.settings.utils.*
+-
+-class FanTileService : TileService() {
+-
+-    override fun onStartListening() {
+-        super.onStartListening()
+-        updateQsState()
+-    }
+-
+-    override fun onClick() {
+-        super.onClick()
+-        val currentState = getInt(this, FanController.KEY_FAN_ENABLE, 0) == 1
+-
+-        FanController.setFanEnabled(this, !currentState)
+-
+-        updateQsState()
+-    }
+-
+-    private fun updateQsState() {
+-        val isFanEnabled = getInt(this, FanController.KEY_FAN_ENABLE, 0) == 1
+-
+-        qsTile
+-            .apply { state = if (isFanEnabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE }
+-            .updateTile()
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/nubia/NubiaActivity.kt b/parts/src/org/lineageos/settings/nubia/NubiaActivity.kt
+deleted file mode 100644
+index 519e7da..0000000
+--- a/parts/src/org/lineageos/settings/nubia/NubiaActivity.kt
++++ /dev/null
+@@ -1,28 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.nubia
+-
+-import android.os.Bundle
+-import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
+-import com.android.settingslib.collapsingtoolbar.R
+-
+-class NubiaActivity : CollapsingToolbarBaseActivity() {
+-
+-    override fun onCreate(savedInstanceState: Bundle?) {
+-        super.onCreate(savedInstanceState)
+-
+-        if (savedInstanceState == null) {
+-            supportFragmentManager
+-                .beginTransaction()
+-                .replace(R.id.content_frame, NubiaFragment(), TAG)
+-                .commit()
+-        }
+-    }
+-
+-    private companion object {
+-        const val TAG = "nubia"
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/nubia/NubiaFragment.kt b/parts/src/org/lineageos/settings/nubia/NubiaFragment.kt
+deleted file mode 100644
+index e6b9ff8..0000000
+--- a/parts/src/org/lineageos/settings/nubia/NubiaFragment.kt
++++ /dev/null
+@@ -1,16 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.nubia
+-
+-import android.os.Bundle
+-import com.android.settingslib.widget.SettingsBasePreferenceFragment
+-import org.lineageos.settings.R
+-
+-class NubiaFragment : SettingsBasePreferenceFragment() {
+-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+-        setPreferencesFromResource(R.xml.nubia_preferences, rootKey)
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/trigger/TriggerActivity.kt b/parts/src/org/lineageos/settings/trigger/TriggerActivity.kt
+deleted file mode 100644
+index 5949064..0000000
+--- a/parts/src/org/lineageos/settings/trigger/TriggerActivity.kt
++++ /dev/null
+@@ -1,28 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.trigger
+-
+-import android.os.Bundle
+-import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
+-import com.android.settingslib.collapsingtoolbar.R
+-
+-class TriggerActivity : CollapsingToolbarBaseActivity() {
+-
+-    override fun onCreate(savedInstanceState: Bundle?) {
+-        super.onCreate(savedInstanceState)
+-
+-        if (savedInstanceState == null) {
+-            supportFragmentManager
+-                .beginTransaction()
+-                .replace(R.id.content_frame, TriggerFragment(), TAG)
+-                .commit()
+-        }
+-    }
+-
+-    companion object {
+-        private const val TAG = "trigger"
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/trigger/TriggerController.kt b/parts/src/org/lineageos/settings/trigger/TriggerController.kt
+deleted file mode 100644
+index fb4e39b..0000000
+--- a/parts/src/org/lineageos/settings/trigger/TriggerController.kt
++++ /dev/null
+@@ -1,54 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.trigger
+-
+-import android.content.Context
+-import org.lineageos.settings.utils.*
+-
+-object TriggerController {
+-
+-    const val KEY_TRIGGER_ENABLE = "trigger_enable"
+-
+-    const val TRIGGER_BUTTON1_ENABLE_NODE = "/proc/nubia_key/sar0/mode_operation"
+-    const val TRIGGER_BUTTON2_ENABLE_NODE = "/proc/nubia_key/sar1/mode_operation"
+-
+-    const val TRIGGER_SLEEP_MODE = "2"
+-    const val TRIGGER_WAKE_MODE = "1"
+-
+-    /*
+-     * Enable or disable the trigger buttons
+-     * @return puts the value in place
+-     */
+-    fun setTriggerEnabled(context: Context, enabled: Boolean) {
+-        putInt(context, KEY_TRIGGER_ENABLE, if (enabled) 1 else 0)
+-        writeLine(
+-            TRIGGER_BUTTON1_ENABLE_NODE,
+-            if (enabled) TRIGGER_WAKE_MODE else TRIGGER_SLEEP_MODE,
+-        )
+-        writeLine(
+-            TRIGGER_BUTTON2_ENABLE_NODE,
+-            if (enabled) TRIGGER_WAKE_MODE else TRIGGER_SLEEP_MODE,
+-        )
+-    }
+-
+-    /*
+-     * Apply trigger buttons state settings
+-     * @return puts the value in place
+-     */
+-    fun applySettings(context: Context, enabled: Boolean) {
+-        setTriggerEnabled(context, enabled)
+-    }
+-
+-    /*
+-     * Restore settings on boot / resume
+-     * @return puts the value in place
+-     */
+-    fun restoreSettings(context: Context) {
+-        val triggerEnabled = getInt(context, KEY_TRIGGER_ENABLE, 0) == 1
+-
+-        applySettings(context, triggerEnabled)
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/trigger/TriggerFragment.kt b/parts/src/org/lineageos/settings/trigger/TriggerFragment.kt
+deleted file mode 100644
+index 0d8eade..0000000
+--- a/parts/src/org/lineageos/settings/trigger/TriggerFragment.kt
++++ /dev/null
+@@ -1,42 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.trigger
+-
+-import android.os.Bundle
+-import androidx.preference.Preference
+-import com.android.settingslib.widget.MainSwitchPreference
+-import com.android.settingslib.widget.SettingsBasePreferenceFragment
+-import org.lineageos.settings.R
+-import org.lineageos.settings.utils.*
+-
+-class TriggerFragment : SettingsBasePreferenceFragment(), Preference.OnPreferenceChangeListener {
+-
+-    private lateinit var mSwitchBar: MainSwitchPreference
+-
+-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+-        addPreferencesFromResource(R.xml.trigger_preferences)
+-
+-        val triggerEnabled = getInt(requireContext(), TriggerController.KEY_TRIGGER_ENABLE, 0) == 1
+-
+-        mSwitchBar =
+-            findPreference<MainSwitchPreference>(TriggerController.KEY_TRIGGER_ENABLE)!!.apply {
+-                setChecked(triggerEnabled)
+-                onPreferenceChangeListener = this@TriggerFragment
+-            }
+-    }
+-
+-    override fun onPreferenceChange(preference: Preference, newValue: Any): Boolean {
+-        return when (preference.key) {
+-            TriggerController.KEY_TRIGGER_ENABLE -> {
+-                val isEnabled = newValue as Boolean
+-                TriggerController.setTriggerEnabled(requireContext(), isEnabled)
+-                true
+-            }
+-
+-            else -> false
+-        }
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/trigger/TriggerTileService.kt b/parts/src/org/lineageos/settings/trigger/TriggerTileService.kt
+deleted file mode 100644
+index 73c2ee1..0000000
+--- a/parts/src/org/lineageos/settings/trigger/TriggerTileService.kt
++++ /dev/null
+@@ -1,35 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.trigger
+-
+-import android.service.quicksettings.Tile
+-import android.service.quicksettings.TileService
+-import org.lineageos.settings.utils.*
+-
+-class TriggerTileService : TileService() {
+-
+-    override fun onStartListening() {
+-        super.onStartListening()
+-        updateQsState()
+-    }
+-
+-    override fun onClick() {
+-        super.onClick()
+-        val currentState = getInt(this, TriggerController.KEY_TRIGGER_ENABLE, 0) == 1
+-
+-        TriggerController.setTriggerEnabled(this, !currentState)
+-
+-        updateQsState()
+-    }
+-
+-    private fun updateQsState() {
+-        val isTriggerEnabled = getInt(this, TriggerController.KEY_TRIGGER_ENABLE, 0) == 1
+-
+-        qsTile
+-            .apply { state = if (isTriggerEnabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE }
+-            .updateTile()
+-    }
+-}
+diff --git a/parts/src/org/lineageos/settings/utils/FileUtils.kt b/parts/src/org/lineageos/settings/utils/FileUtils.kt
+deleted file mode 100644
+index 3d20a5d..0000000
+--- a/parts/src/org/lineageos/settings/utils/FileUtils.kt
++++ /dev/null
+@@ -1,20 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.utils
+-
+-import android.util.Log
+-import java.io.File
+-
+-private const val TAG = "FileUtils"
+-
+-/*
+- * Writes the given value into the given file
+- * @return true on success, false on failure
+- */
+-fun writeLine(fileName: String, value: String): Boolean =
+-    runCatching { File(fileName).writeText(value) }
+-        .onFailure { e -> Log.e(TAG, "Could not write to file $fileName", e) }
+-        .isSuccess
+diff --git a/parts/src/org/lineageos/settings/utils/SettingsUtils.kt b/parts/src/org/lineageos/settings/utils/SettingsUtils.kt
+deleted file mode 100644
+index 2cd328b..0000000
+--- a/parts/src/org/lineageos/settings/utils/SettingsUtils.kt
++++ /dev/null
+@@ -1,27 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: 2025 The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.settings.utils
+-
+-import android.content.Context
+-import android.provider.Settings
+-
+-private const val SETTINGS_PREFIX = "nubia_parts_"
+-
+-/*
+- * Stores an integer value in Settings.Global
+- * @return puts the value in place
+- */
+-fun putInt(context: Context, key: String, value: Int) {
+-    Settings.Global.putInt(context.contentResolver, SETTINGS_PREFIX + key, value)
+-}
+-
+-/*
+- * Retrieves an integer value from Settings.Global
+- * @return the value
+- */
+-fun getInt(context: Context, key: String, defaultValue: Int): Int {
+-    return Settings.Global.getInt(context.contentResolver, SETTINGS_PREFIX + key, defaultValue)
+-}
+diff --git a/rro_overlays/SystemUIResCommon_Sys/res/values/config.xml b/rro_overlays/SystemUIResCommon_Sys/res/values/config.xml
+index f267646..9b02a99 100644
+--- a/rro_overlays/SystemUIResCommon_Sys/res/values/config.xml
++++ b/rro_overlays/SystemUIResCommon_Sys/res/values/config.xml
+@@ -39,4 +39,9 @@
+ 
+     <!--  Flag to turn on the rendering of the above path or not  -->
+     <bool name="config_enableDisplayCutoutProtection">true</bool>
++
++    <!-- Lineage BurnInProtectionController periodically translates status bar start/end content
++         (zigzag in X/Y). On devices with rounded corners / tight end padding this reads as the
++         bar "moving by itself" and can clip icons. Disable only the status bar shift here. -->
++    <bool name="config_systemBarBurnInProtection">false</bool>
+ </resources>
+diff --git a/rro_overlays/SystemUIResCommon_Sys/res/values/dimens.xml b/rro_overlays/SystemUIResCommon_Sys/res/values/dimens.xml
+index c5a70ec..9109b74 100644
+--- a/rro_overlays/SystemUIResCommon_Sys/res/values/dimens.xml
++++ b/rro_overlays/SystemUIResCommon_Sys/res/values/dimens.xml
+@@ -7,6 +7,9 @@
+     <!-- the padding on the start of the statusbar -->
+     <dimen name="status_bar_padding_start">20px</dimen>
+ 
++    <!-- Privacy dot reserved inset (StatusBarContentInsetsProvider) -->
++    <dimen name="ongoing_appops_dot_min_padding">8dp</dimen>
++
+     <!-- Location on the screen of the center of the physical power button. This is a reasonable
+     default that should be overridden by device-specific overlays. -->
+     <dimen name="physical_power_button_center_screen_location_y">1120px</dimen>
+diff --git a/sepolicy/private/file.te b/sepolicy/private/file.te
+index c8bcd5e..afad2f2 100644
+--- a/sepolicy/private/file.te
++++ b/sepolicy/private/file.te
+@@ -1,5 +1,4 @@
+-# Fan control
+-type sysfs_fan, fs_type, sysfs_type;
++# sysfs_fan is declared in packages/apps/NubiaParts/sepolicy/public/file.te (avoid duplicate with NubiaParts).
+ 
+ # Trigger buttons
+ type proc_touchkey, fs_type, proc_type;
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+index 01cec1e..fe41225 100644
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -1,3 +1,5 @@
++/vendor/bin/alpha-thermal-engine    u:object_r:vendor_thermal-engine_exec:s0
++
+ # Audio
+ /mnt/vendor/persist/smartpa_cali_data(/.*)?    u:object_r:vendor_persist_audio_file:s0
+ 
+diff --git a/sepolicy/vendor/property.te b/sepolicy/vendor/property.te
+index 62f66c8..ee54b09 100644
+--- a/sepolicy/vendor/property.te
++++ b/sepolicy/vendor/property.te
+@@ -3,3 +3,6 @@ vendor_internal_prop(vendor_thermal_prop)
+ 
+ # ZTE
+ vendor_public_prop(vendor_zte_prop)
++
++# Thermal profile mirror (init copies from persist.sys.alpha.power_profile).
++vendor_public_prop(vendor_alpha_power_prop)
+diff --git a/sepolicy/vendor/property_contexts b/sepolicy/vendor/property_contexts
+index 25ec88a..ffa7db4 100644
+--- a/sepolicy/vendor/property_contexts
++++ b/sepolicy/vendor/property_contexts
+@@ -1,6 +1,9 @@
+ # Thermal
+ vendor.thermal.    u:object_r:vendor_thermal_prop:s0
+ 
++# Cerro (written only by init; thermal-engine reads)
++persist.vendor.alpha.power_profile u:object_r:vendor_alpha_power_prop:s0
++
+ # ZTE
+ ro.vendor.mifavor.           u:object_r:vendor_zte_prop:s0
+ ro.vendor.product.ztename    u:object_r:vendor_zte_prop:s0
+diff --git a/sepolicy/vendor/thermal-engine.te b/sepolicy/vendor/thermal-engine.te
+index 95e842b..ce56d65 100644
+--- a/sepolicy/vendor/thermal-engine.te
++++ b/sepolicy/vendor/thermal-engine.te
+@@ -1 +1,4 @@
+ set_prop(vendor_thermal-engine, vendor_thermal_prop)
++
++# Relayed from persist.sys.alpha.power_profile by init; vendor cannot read system_prop.
++get_prop(vendor_thermal-engine, vendor_alpha_power_prop)
+diff --git a/vendor.prop b/vendor.prop
+index 4e43411..504fa2c 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -138,12 +138,10 @@ ro.bluetooth.leaudio_offload.supported=false
+ # Camera
+ camera.disable_zsl_mode=true
+ persist.vendor.camera.flickerdetect.enable=1
+-persist.vendor.camera.privapp.list=com.android.camera
+ persist.vendor.camera.videoflicker.optimize=1
+ ro.camera.disableJpegR=true
+ ro.camera.enableCamera1MaxZsl=1
+ ro.vendor.feature.camera_under_screen_sensor=true
+-vendor.camera.aux.packagelist=com.android.camera,org.lineageos.aperture
+ 
+ # Crypto
+ ro.crypto.metadata_init_delete_all_keys.enabled=true

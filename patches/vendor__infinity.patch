@@ -1,0 +1,91 @@
+diff --git a/build/envsetup.sh b/build/envsetup.sh
+index de8624ee..e8276be6 100644
+--- a/build/envsetup.sh
++++ b/build/envsetup.sh
+@@ -44,7 +44,12 @@ function breakfast()
+ {
+     target=$1
+     local variant=$2
+-    source ${ANDROID_BUILD_TOP}/vendor/lineage/vars/aosp_target_release
++    # Infinity tree: release lives under vendor/infinity (not vendor/lineage).
++    if [ -f "${ANDROID_BUILD_TOP}/vendor/infinity/vars/aosp_target_release" ]; then
++        source "${ANDROID_BUILD_TOP}/vendor/infinity/vars/aosp_target_release"
++    elif [ -f "${ANDROID_BUILD_TOP}/vendor/lineage/vars/aosp_target_release" ]; then
++        source "${ANDROID_BUILD_TOP}/vendor/lineage/vars/aosp_target_release"
++    fi
+ 
+     if [ $# -eq 0 ]; then
+         # No arguments, so let's have the full menu
+@@ -59,7 +64,9 @@ function breakfast()
+                 variant="userdebug"
+             fi
+ 
+-            lunch lineage_$target-$aosp_target_release-$variant
++            # Legacy lunch only accepts <product>-<variant>; TARGET_RELEASE is set
++            # from build_id.mk inside lunch() — do not embed bp4a in the combo string.
++            lunch lineage_${target}-${variant}
+         fi
+     fi
+     return $?
+diff --git a/build/soong/generator/variables.go b/build/soong/generator/variables.go
+index 8485f94b..a0413ddd 100644
+--- a/build/soong/generator/variables.go
++++ b/build/soong/generator/variables.go
+@@ -13,10 +13,25 @@ func lineageExpandVariables(ctx android.ModuleContext, in string) string {
+ 		if lineageVars.IsSet(name) {
+ 			return lineageVars.String(name), nil
+ 		}
+-		// This variable is not for us, restore what the original
+-		// variable string will have looked like for an Expand
+-		// that comes later.
+-		return fmt.Sprintf("$(%s)", name), nil
++		// lineage_generator cmd strings use these Make-exported keys; generic Soong
++		// passes may not register lineageVarsPlugin. Empty expansion avoids leaving
++		// $(FOO) for the second Expand in GenerateAndroidBuildActions (unknown var).
++		switch name {
++		case "KERNEL_ARCH",
++			"KERNEL_BUILD_OUT_PREFIX",
++			"KERNEL_CROSS_COMPILE",
++			"KERNEL_MAKE_CMD",
++			"KERNEL_MAKE_FLAGS",
++			"KERNEL_PATH",
++			"PATH_OVERRIDE_SOONG",
++			"TARGET_KERNEL_CONFIG",
++			"TARGET_KERNEL_SOURCE",
++			"TARGET_KERNEL_PLATFORM_TARGET",
++			"TARGET_PREBUILT_KERNEL_HEADERS":
++			return "", nil
++		default:
++			return fmt.Sprintf("$(%s)", name), nil
++		}
+ 	})
+ 
+ 	if err != nil {
+diff --git a/config/common.mk b/config/common.mk
+index be409bfa..2946aac6 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -129,9 +129,11 @@ PRODUCT_PACKAGES += \
+ PRODUCT_PACKAGES += \
+     lineage-component-overrides.xml
+ 
+-# This is Lineage!
++# This is Lineage! (skipped in cerro stealth — see device/nubia/cerro/stealth/stealth.mk)
++ifneq ($(INFINITY_STEALTH_MODE),true)
+ PRODUCT_COPY_FILES += \
+     vendor/infinity/config/permissions/org.lineageos.android.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.android.xml
++endif
+ 
+ # Enforce privapp-permissions whitelist
+ PRODUCT_PRODUCT_PROPERTIES += \
+diff --git a/config/version.mk b/config/version.mk
+index fe6d57f3..11e8d7ec 100644
+--- a/config/version.mk
++++ b/config/version.mk
+@@ -43,5 +43,4 @@ PRODUCT_PRODUCT_PROPERTIES += \
+   ro.infinity.buildtype=$(INFINITY_BUILD_TYPE) \
+   ro.infinity.fingerprint=$(INFINITY_FINGERPRINT) \
+   ro.infinity.device=$(INFINITY_BUILD) \
+-  ro.infinity.version=$(INFINITYVERSION) \
+-  ro.infinity.maintainer=$(INFINITY_MAINTAINER)
++  ro.infinity.version=$(INFINITYVERSION)

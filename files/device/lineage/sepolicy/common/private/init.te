@@ -1,0 +1,2 @@
+# Allow init to parse relabeled init rc fragments under /system_ext/etc/init and /vendor/etc/init.
+allow init lineage_permission_file:file r_file_perms;

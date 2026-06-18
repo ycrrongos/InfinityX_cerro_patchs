@@ -1,0 +1,171 @@
+diff --git a/Android.bp b/Android.bp
+index 2805bde..5e32b38 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -5,3 +5,25 @@
+ 
+ soong_namespace {
+ }
++
++android_app_import {
++    name: "AGCCamera",
++    apk: "prebuilts/agc/AGC8.7.250.apk",
++    presigned: true,
++    product_specific: true,
++    dex_preopt: {
++        enabled: false,
++    },
++}
++
++sh_binary {
++    name: "alpha-thermal-engine",
++    src: "configs/alpha-thermal-engine",
++    vendor: true,
++}
++
++sh_binary {
++    name: "apply_stealth_defaults",
++    src: "stealth/bin/apply_stealth_defaults.sh",
++    vendor: true,
++}
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 18cb72d..dcabbb8 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -3,6 +3,13 @@
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ 
++include device/nubia/cerro/stealth/stealth_config.mk
++
++ifeq ($(INFINITY_STEALTH_MODE),true)
++SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(DEVICE_PATH)/stealth/sepolicy/private
++BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/stealth/sepolicy/vendor
++endif
++
+ include device/nubia/sm8650-common/BoardConfigCommon.mk
+ 
+ # HIDL
+diff --git a/device.mk b/device.mk
+index b0a6514..46cbedb 100644
+--- a/device.mk
++++ b/device.mk
+@@ -3,10 +3,23 @@
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ 
++DEVICE_PATH := device/nubia/cerro
++
++# Ship AGC (root AGC8.7.250.apk) instead of Lineage Aperture for this device.
++PRODUCT_NO_CAMERA := true
++
++# Daily eco powerhint (pineapple base with sustained/VR/QVR blocks disabled).
++POWERHINT_XML := $(DEVICE_PATH)/configs/powerhint-daily.xml
++
+ # Inherit from nubia sm8650-common
+ $(call inherit-product, device/nubia/sm8650-common/common.mk)
+ 
+-DEVICE_PATH := device/nubia/cerro
++# Official NubiaParts (sliding switch / fan / keys) — https://github.com/nukisystems/packages_apps_NubiaParts
++$(call inherit-product, packages/apps/NubiaParts/config.mk)
++
++# Power profile: persist.sys.* (system_prop) so GameSpace (system_app) can set it; vendor thermal reads via get_prop.
++PRODUCT_SYSTEM_PROPERTIES += \
++    persist.sys.alpha.power_profile=daily
+ 
+ # Audio
+ PRODUCT_COPY_FILES += \
+@@ -16,9 +29,34 @@ PRODUCT_COPY_FILES += \
+ PRODUCT_SOONG_NAMESPACES += \
+     $(DEVICE_PATH)
+ 
+-# Overlays
++# AGC camera: sysconfig for com.agc.gcam87 (see Android.bp android_app_import)
++PRODUCT_COPY_FILES += \
++    $(DEVICE_PATH)/etc/sysconfig/preinstalled-packages-com.agc.gcam87.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/preinstalled-packages-com.agc.gcam87.xml
++
++# Thermal profiles: daily (eco) vs game/beast (stock vendor tuning).
++PRODUCT_PACKAGES += \
++    alpha-thermal-engine
++
++# Lineage hide exempt defaults (RiskAppHideUtils; see lineage_hide_exempt_defaults.txt)
++PRODUCT_COPY_FILES += \
++    $(DEVICE_PATH)/etc/lineage_hide_exempt_defaults.txt:$(TARGET_COPY_OUT_PRODUCT)/etc/infinity/lineage_hide_exempt_defaults.txt
++
++# SunOS-style global keybox (Java KeyboxImitationHooks + config_certifiedKeybox).
++PRODUCT_PRODUCT_PROPERTIES += \
++    ro.infinity.keybox_mode=sunos
++
++PRODUCT_COPY_FILES += \
++    $(DEVICE_PATH)/configs/thermal-engine-daily.conf:$(TARGET_COPY_OUT_VENDOR)/etc/thermal-engine-daily.conf \
++    vendor/nubia/cerro/proprietary/vendor/etc/thermal-engine.conf:$(TARGET_COPY_OUT_VENDOR)/etc/thermal-engine-game.conf \
++    vendor/nubia/cerro/proprietary/vendor/etc/thermal-engine.conf:$(TARGET_COPY_OUT_VENDOR)/etc/thermal-engine-beast.conf \
++    $(DEVICE_PATH)/init/init.alpha-power.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.alpha-power.rc
++
++# Overlays + Nubia sliding switch + AGC camera (prebuilt; see Android.bp)
+ PRODUCT_PACKAGES += \
+-    SettingsProviderResCerro
++    SettingsProviderResCerro \
++    NubiaParts_main \
++    NubiaGameSwitch \
++    AGCCamera
+ 
+ # Inherit from proprietary targets
+ $(call inherit-product, vendor/nubia/cerro/cerro-vendor.mk)
+diff --git a/lineage_cerro.mk b/lineage_cerro.mk
+index ebb44da..45b4976 100644
+--- a/lineage_cerro.mk
++++ b/lineage_cerro.mk
+@@ -3,6 +3,13 @@
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ 
++# Required by InfinityX: enables vendor/infinity/config/BoardConfigLineage.mk (kernel Soong vars, etc.)
++INFINITY_BUILD := cerro
++INFINITY_MAINTAINER := rong
++
++# Stealth / 隐蔽模式：见 device/nubia/cerro/stealth/stealth_config.mk 与 README_CN.md
++include device/nubia/cerro/stealth/stealth_config.mk
++
+ # Inherit from those products. Most specific first.
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
+@@ -10,8 +17,8 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
+ # Inherit from device.
+ $(call inherit-product, device/nubia/cerro/device.mk)
+ 
+-# Inherit some common Lineage stuff.
+-$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
++# InfinityX common (replaces vendor/lineage on this ROM tree)
++$(call inherit-product, vendor/infinity/config/common_full_phone.mk)
+ 
+ # Boot animation
+ TARGET_SCREEN_HEIGHT := 2480
+@@ -32,3 +39,10 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
+     BuildFingerprint=nubia/PQ83A01-UN/PQ83A01:15/AQ3A.240812.002/20250916.013811:user/release-keys \
+     DeviceName=$(PRODUCT_SYSTEM_DEVICE) \
+     DeviceProduct=$(PRODUCT_SYSTEM_NAME)
++
++# product/build.prop: append after version.mk so maintainer wins duplicate merge
++PRODUCT_PRODUCT_PROPERTIES += ro.infinity.maintainer=rong
++
++ifeq ($(INFINITY_STEALTH_MODE),true)
++$(call inherit-product,device/nubia/cerro/stealth/stealth.mk)
++endif
+diff --git a/vendor.prop b/vendor.prop
+index 8a8c668..d2d0195 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -1,5 +1,12 @@
++# About / InfinityX (OosAboutPreference reads ro.infinity.maintainer)
++ro.infinity.maintainer=rong
++
+ # Camera
+ ro.vendor.feature.camera_series_info=NubiaZ60Ultra
+ ro.vendor.feature.camera_zte_exif_model=nubia Z60 Ultra
+ ro.vendor.feature.nubia.exif.module=NUBIA_Z60_ULTRA
+ ro.vendor.product.ztename=nubia Z60 Ultra
++
++# AGC replaces Aperture on this device (see device.mk AGCCamera)
++persist.vendor.camera.privapp.list=com.android.camera,com.agc.gcam87
++vendor.camera.aux.packagelist=com.android.camera,com.agc.gcam87

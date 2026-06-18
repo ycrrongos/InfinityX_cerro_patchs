@@ -1,0 +1,87 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index f4e8f4b..027f099 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -196,6 +196,10 @@
+                 android:resource="@string/summary_empty" />
+         </activity-alias> -->
+ 
++        <!-- TEE soft debug settings (System category) -->
++        <!-- removed: SunOS-style keybox only (InfinitySuite spoofing + config_certifiedKeybox) -->
++
++
+         <!-- Contributors Cloud (MyDeviceInfo category)
+         <activity-alias
+             android:name=".contributors.ContributorsCloudFragment"
+diff --git a/src/org/lineageos/lineageparts/widget/PackageListAdapter.java b/src/org/lineageos/lineageparts/widget/PackageListAdapter.java
+index c5b300c..cae3671 100644
+--- a/src/org/lineageos/lineageparts/widget/PackageListAdapter.java
++++ b/src/org/lineageos/lineageparts/widget/PackageListAdapter.java
+@@ -37,6 +37,7 @@ public class PackageListAdapter extends BaseAdapter implements Runnable {
+     private final LayoutInflater mInflater;
+     private final List<PackageItem> mInstalledPackages = new LinkedList<>();
+     private Set<String> mExcludedPackages = new HashSet<>();
++    private boolean mIncludeSystemApps = false;
+ 
+     // Packages which don't have launcher icons, but which we want to show nevertheless
+     private static final String[] PACKAGE_WHITELIST = new String[] {
+@@ -148,6 +149,7 @@ public class PackageListAdapter extends BaseAdapter implements Runnable {
+ 
+     @Override
+     public void run() {
++        final Set<String> addedPackages = new HashSet<>();
+         final Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+         mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+         List<ResolveInfo> installedAppsInfo = mPm.queryIntentActivities(mainIntent,
+@@ -162,11 +164,12 @@ public class PackageListAdapter extends BaseAdapter implements Runnable {
+             final PackageItem item = new PackageItem(appInfo.packageName,
+                     appInfo.loadLabel(mPm), appInfo.loadIcon(mPm));
+             item.activityTitles.add(info.loadLabel(mPm));
++            addedPackages.add(appInfo.packageName);
+             mHandler.obtainMessage(0, item).sendToTarget();
+         }
+ 
+         for (String packageName : PACKAGE_WHITELIST) {
+-            if (mExcludedPackages.contains(packageName)) {
++            if (mExcludedPackages.contains(packageName) || addedPackages.contains(packageName)) {
+                 continue;
+             }
+             try {
+@@ -174,11 +177,37 @@ public class PackageListAdapter extends BaseAdapter implements Runnable {
+                         PackageManager.ApplicationInfoFlags.of(0));
+                 final PackageItem item = new PackageItem(appInfo.packageName,
+                         appInfo.loadLabel(mPm), appInfo.loadIcon(mPm));
++                addedPackages.add(appInfo.packageName);
+                 mHandler.obtainMessage(0, item).sendToTarget();
+             } catch (PackageManager.NameNotFoundException ignored) {
+                 // package not present, so nothing to add -> ignore it
+             }
+         }
++
++        if (mIncludeSystemApps) {
++            final List<ApplicationInfo> installedApps = mPm.getInstalledApplications(
++                    PackageManager.ApplicationInfoFlags.of(0));
++            for (ApplicationInfo appInfo : installedApps) {
++                if (mExcludedPackages.contains(appInfo.packageName)
++                        || addedPackages.contains(appInfo.packageName)) {
++                    continue;
++                }
++                if (!appInfo.enabled) {
++                    continue;
++                }
++                final PackageItem item = new PackageItem(appInfo.packageName,
++                        appInfo.loadLabel(mPm), appInfo.loadIcon(mPm));
++                addedPackages.add(appInfo.packageName);
++                mHandler.obtainMessage(0, item).sendToTarget();
++            }
++        }
++    }
++
++    public void setIncludeSystemApps(boolean include) {
++        if (mIncludeSystemApps != include) {
++            mIncludeSystemApps = include;
++            reloadList();
++        }
+     }
+ 
+     public void setExcludedPackages(HashSet<String> packages) {

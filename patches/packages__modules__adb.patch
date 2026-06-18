@@ -1,0 +1,22 @@
+diff --git a/root/adb_root.rc b/root/adb_root.rc
+index 8c65c0b..8d53219 100644
+--- a/root/adb_root.rc
++++ b/root/adb_root.rc
+@@ -2,6 +2,16 @@ service adb_root /system_ext/bin/adb_root
+     class main
+     user root
+     group root
++    disabled
++
++on init && property:ro.debuggable=1
++    start adb_root
++
++on property:ro.debuggable=1
++    start adb_root
+ 
+ on post-fs-data
+-    mkdir /data/adbroot 0700 root root
++    # Keep parent directory private from listing, but allow path traversal.
++    mkdir /data/adbroot 0711 root root
++    chown root root /data/adbroot
++    chmod 0711 /data/adbroot

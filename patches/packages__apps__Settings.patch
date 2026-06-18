@@ -1,0 +1,126 @@
+diff --git a/res/values-zh-rCN/infinity_strings.xml b/res/values-zh-rCN/infinity_strings.xml
+index e7da4b2a..3c422f57 100644
+--- a/res/values-zh-rCN/infinity_strings.xml
++++ b/res/values-zh-rCN/infinity_strings.xml
+@@ -219,4 +219,11 @@
+     <!-- Glass Blur -->
+     <string name="glass_blur_title">为系统模糊使用玻璃模糊效果</string>
+     <string name="glass_blur_summary">将默认模糊效果替换为高级玻璃模糊效果\n⚠️ 在某些低端设备上可能会导致延迟或更高的电池消耗/温度。\n注意：此功能可能无法在所有设备上运行。</string>
++
++    <!-- QS / shade appearance -->
++    <string name="qs_panel_appearance_title">快捷设置外观</string>
++    <string name="qs_panel_scrim_alpha_title">面板背景不透明度</string>
++    <string name="qs_panel_scrim_alpha_summary">控制下拉快捷设置/通知遮罩的明暗（100% 为默认）。</string>
++    <string name="qs_panel_blur_intensity_title">面板模糊强度</string>
++    <string name="qs_panel_blur_intensity_summary">缩放通知栏与快捷设置背后的窗口模糊。需系统支持模糊；若全局关闭模糊请在开发者选项中开启。</string>
+ </resources>
+\ No newline at end of file
+diff --git a/res/values/infinity_strings.xml b/res/values/infinity_strings.xml
+index 6fc2a499..a5a19fbf 100644
+--- a/res/values/infinity_strings.xml
++++ b/res/values/infinity_strings.xml
+@@ -172,4 +172,11 @@
+     <string name="gms_services_summary">Google services and preferences</string>
+     <string name="wellbeing_title">Digital wellbeing</string>
+     <string name="wellbeing_summary">Digital wellbeing and parental controls</string>
++
++    <!-- QS / shade appearance (SystemUI) -->
++    <string name="qs_panel_appearance_title">Quick Settings appearance</string>
++    <string name="qs_panel_scrim_alpha_title">Panel background opacity</string>
++    <string name="qs_panel_scrim_alpha_summary">How opaque the Quick Settings / shade curtain is (100% = default).</string>
++    <string name="qs_panel_blur_intensity_title">Panel blur strength</string>
++    <string name="qs_panel_blur_intensity_summary">Scales blur behind the notification shade and Quick Settings. Requires system blur; use Developer options if blur is disabled globally.</string>
+ </resources>
+diff --git a/res/xml/configure_notification_settings.xml b/res/xml/configure_notification_settings.xml
+index fe7e40ad..e505c3a4 100644
+--- a/res/xml/configure_notification_settings.xml
++++ b/res/xml/configure_notification_settings.xml
+@@ -186,42 +186,48 @@
+                 android:targetClass="com.android.cellbroadcastreceiver.CellBroadcastSettings"/>
+         </com.android.settingslib.RestrictedPreference>
+ 
++        <Preference
++            android:key="qs_panel_appearance_settings"
++            android:title="@string/qs_panel_appearance_title"
++            android:order="24"
++            android:fragment="com.android.settings.notification.QsPanelAppearanceFragment" />
++
+         <Preference
+             android:key="shade_panels_settings"
+             android:title="@string/shade_panels_title"
+-            android:order="24"
++            android:order="25"
+             android:fragment="com.android.settings.system.ShadePanelsFragment"
+             settings:controller="com.android.settings.system.ShadePanelsPreferenceController"/>
+ 
+         <SwitchPreferenceCompat
+              android:key="silent_icons"
+-             android:order="25"
++             android:order="26"
+              android:title="@string/silent_notifications_status_bar"
+              settings:controller="com.android.settings.notification.SilentStatusBarPreferenceController"/>
+ 
+         <SwitchPreferenceCompat
+             android:key="show_snooze_options"
+-            android:order="26"
++            android:order="27"
+             android:title="@string/snooze_options_title"
+             settings:controller="com.android.settings.notification.SnoozeNotificationPreferenceController" />
+ 
+         <!-- Notification badging -->
+         <SwitchPreferenceCompat
+             android:key="notification_badging"
+-            android:order="27"
++            android:order="28"
+             android:title="@string/notification_badging_title"
+             settings:controller="com.android.settings.notification.BadgingNotificationPreferenceController"/>
+ 
+         <!-- Pulse notification light, on devices that support it -->
+         <SwitchPreferenceCompat
+             android:key="notification_pulse"
+-            android:order="28"
++            android:order="29"
+             android:title="@string/notification_pulse_title"
+             settings:controller="com.android.settings.notification.PulseNotificationPreferenceController"/>
+ 
+         <SwitchPreferenceCompat
+             android:key="notification_assistant"
+-            android:order="29"
++            android:order="30"
+             android:title="@string/notification_assistant_title"
+             android:summary="@string/notification_assistant_summary"
+             settings:controller="com.android.settings.notification.NotificationAssistantPreferenceController"/>
+diff --git a/res/xml/display_settings.xml b/res/xml/display_settings.xml
+index 842bd0f2..60b06cfb 100644
+--- a/res/xml/display_settings.xml
++++ b/res/xml/display_settings.xml
+@@ -246,7 +246,8 @@
+ 
+         <SwitchPreferenceCompat
+             android:key="enable_blurs_on_windows"
+-            android:title="@string/window_blurs"/>
++            android:title="@string/window_blurs"
++            android:defaultValue="true"/>
+ 
+         <com.infinity.support.preferences.SystemSettingSeekBarPreference
+             android:key="blur_intensity"
+diff --git a/src/com/android/settings/core/gateway/SettingsGateway.java b/src/com/android/settings/core/gateway/SettingsGateway.java
+index eb321b3c..5bd3f400 100644
+--- a/src/com/android/settings/core/gateway/SettingsGateway.java
++++ b/src/com/android/settings/core/gateway/SettingsGateway.java
+@@ -169,6 +169,7 @@ import com.android.settings.notification.LockScreenNotificationsPreferencePageFr
+ import com.android.settings.notification.NotificationAccessSettings;
+ import com.android.settings.notification.NotificationAssistantPicker;
+ import com.android.settings.notification.PoliteNotificationsPreferenceFragment;
++import com.android.settings.notification.QsPanelAppearanceFragment;
+ import com.android.settings.notification.SoundSettings;
+ import com.android.settings.notification.SummarizationPreferenceFragment;
+ import com.android.settings.notification.app.AppBubbleNotificationSettings;
+@@ -318,6 +319,7 @@ public class SettingsGateway {
+             DoubleTwistGestureSettings.class.getName(),
+             SystemNavigationGestureSettings.class.getName(),
+             ShadePanelsFragment.class.getName(),
++            QsPanelAppearanceFragment.class.getName(),
+             DataUsageSummary.class.getName(),
+             DreamSettings.class.getName(),
+             CommunalDashboardFragment.class.getName(),

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Quick Settings / shade scrim opacity and blur (SystemUI reads Settings.Secure).
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:settings="http://schemas.android.com/apk/res-auto"
+    android:title="@string/qs_panel_appearance_title">
+
+    <com.infinity.support.preferences.SecureSettingSeekBarPreference
+        android:key="qs_panel_scrim_alpha"
+        android:title="@string/qs_panel_scrim_alpha_title"
+        android:summary="@string/qs_panel_scrim_alpha_summary"
+        android:defaultValue="100"
+        android:max="100"
+        settings:min="0"
+        settings:interval="1"
+        settings:units="%" />
+
+    <com.infinity.support.preferences.SecureSettingSeekBarPreference
+        android:key="qs_panel_blur_intensity"
+        android:title="@string/qs_panel_blur_intensity_title"
+        android:summary="@string/qs_panel_blur_intensity_summary"
+        android:defaultValue="100"
+        android:max="100"
+        settings:min="0"
+        settings:interval="1"
+        settings:units="%" />
+</PreferenceScreen>

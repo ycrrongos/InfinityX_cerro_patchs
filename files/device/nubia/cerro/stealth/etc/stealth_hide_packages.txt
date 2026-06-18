@@ -1,0 +1,21 @@
+# Default hide_applist seed (stealth first boot only, when setting is empty).
+# Edit before build, or change at runtime: Settings → InfinitySuite → 杂项 → 隐藏应用列表
+# One package name per line. Lines starting with # are ignored.
+# Third-party apps also auto-hide org.lineageos.* / com.infinity.* via RiskAppHideUtils.
+
+com.infinity.updater
+com.infinity.suite
+io.chaldeaprjkt.gamespace
+org.lineageos.device.NubiaParts
+org.lineageos.lineageparts
+org.lineageos.lineagesettings
+org.lineageos.aperture
+org.lineageos.glimpse
+org.lineageos.recorder
+org.lineageos.audiofx
+org.lineageos.etar
+org.lineageos.jelly
+org.lineageos.twelve
+org.lineageos.profiles
+org.lineageos.setupwizard
+org.lineageos.settingsconfig
